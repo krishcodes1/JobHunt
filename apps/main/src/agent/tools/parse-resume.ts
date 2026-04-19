@@ -1,4 +1,5 @@
 import { AgentSession } from '../session';
+import { extractJson } from '../json';
 
 export interface ParseResumeOutput {
   base_md: string;
@@ -18,29 +19,6 @@ OUTPUT FORMAT — critical:
 - Respond with ONLY raw JSON. No code fences, no triple backticks, no "Here is..." prefix, no explanatory prose.
 - Your entire response must parse as JSON with this exact shape: {"base_md": "...", "all_skills_md": "..."}
 - If you are unsure whether to change something, do not change it. Verbatim wording is the highest priority.`;
-
-/**
- * Strip common wrappers Claude sometimes adds around raw JSON responses:
- * markdown code fences, leading "Here is..." prose, trailing commentary.
- */
-export function extractJson(raw: string): string {
-  let text = raw.trim();
-
-  if (text.startsWith('```')) {
-    text = text.replace(/^```(?:[a-zA-Z0-9_-]+)?\r?\n?/, '');
-  }
-  if (text.endsWith('```')) {
-    text = text.replace(/\r?\n?```\s*$/, '');
-  }
-
-  const firstBrace = text.indexOf('{');
-  const lastBrace = text.lastIndexOf('}');
-  if (firstBrace !== -1 && lastBrace > firstBrace) {
-    text = text.slice(firstBrace, lastBrace + 1);
-  }
-
-  return text.trim();
-}
 
 /**
  * Parse a résumé (plain text) into Markdown + a skills list using Claude.

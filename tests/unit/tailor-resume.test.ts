@@ -39,21 +39,40 @@ describe('tailorResume', () => {
     expect(out.fabrication.flagged).toEqual(expect.arrayContaining(['Kubernetes', 'Google']));
   });
 
-  it('throws a clear error when the model returns non-JSON', async () => {
-    const session = new FakeAgentSession('not json');
-    await expect(tailorResume(session, {
+  it('handles code-fence-wrapped JSON from Claude', async () => {
+    const inner = JSON.stringify({
+      tailored_md: '# Kris Shroff\n\nComputer Science senior at NYIT.\n\n## Skills\nPython, pytest',
+    });
+    const session = new FakeAgentSession('```json\n' + inner + '\n```');
+    const out = await tailorResume(session, {
       base_md: F('base-resume.md'),
       all_skills_md: F('all-skills.md'),
       jd_text: F('sample-jd.txt'),
-    })).rejects.toThrow(/did not return valid JSON/);
+    });
+    expect(out.tailored_md).toContain('# Kris Shroff');
+    expect(out.tailored_md).toContain('pytest');
   });
 
-  it('throws a clear error when the model omits tailored_md', async () => {
-    const session = new FakeAgentSession('{}');
-    await expect(tailorResume(session, {
-      base_md: F('base-resume.md'),
+  it('falls back to the base resume when the model returns non-JSON', async () => {
+    const base = F('base-resume.md');
+    const session = new FakeAgentSession('not json at all');
+    const out = await tailorResume(session, {
+      base_md: base,
       all_skills_md: F('all-skills.md'),
       jd_text: F('sample-jd.txt'),
-    })).rejects.toThrow(/missing string field/);
+    });
+    expect(out.tailored_md).toBe(base);
+    expect(out.fabrication.flagged).toEqual([]); // base is by definition fabrication-free
+  });
+
+  it('falls back to the base resume when the JSON omits tailored_md', async () => {
+    const base = F('base-resume.md');
+    const session = new FakeAgentSession('{}');
+    const out = await tailorResume(session, {
+      base_md: base,
+      all_skills_md: F('all-skills.md'),
+      jd_text: F('sample-jd.txt'),
+    });
+    expect(out.tailored_md).toBe(base);
   });
 });

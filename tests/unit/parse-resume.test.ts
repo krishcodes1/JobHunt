@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { parseResume, extractJson } from '../../apps/main/src/agent/tools/parse-resume';
+import { parseResume } from '../../apps/main/src/agent/tools/parse-resume';
+import { extractJson } from '../../apps/main/src/agent/json';
 import { FakeAgentSession } from '../../apps/main/src/agent/session';
 import fs from 'node:fs';
 import path from 'node:path';

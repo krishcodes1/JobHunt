@@ -13,18 +13,39 @@ function userDataDir(): string {
   return path.join(os.tmpdir(), 'jobhunt-dev-profile');
 }
 
+/**
+ * Default: headless. Phase 1a only needs a browser for JD extraction and
+ * PDF rendering — neither requires user interaction. A visible browser
+ * window is confusing and the user can close it, killing the context.
+ * Set JOBHUNT_HEADFUL=1 to show the Chromium window (useful for debugging
+ * or when Phase 1b's autofill needs manual login intervention).
+ */
+function shouldRunHeadless(): boolean {
+  return process.env.JOBHUNT_HEADFUL !== '1';
+}
+
 export async function getBrowserContext(): Promise<BrowserContext> {
   if (contextPromise) return contextPromise;
-  contextPromise = (async () => {
+  const thisPromise: Promise<BrowserContext> = (async () => {
     const profileDir = path.join(userDataDir(), 'chromium-profile');
     fs.mkdirSync(profileDir, { recursive: true });
-    const headless = process.env.JOBHUNT_HEADLESS === '1';
-    return chromium.launchPersistentContext(profileDir, {
-      headless,
+    const ctx = await chromium.launchPersistentContext(profileDir, {
+      headless: shouldRunHeadless(),
       viewport: { width: 1366, height: 900 },
     });
+    // If the context dies out-of-band (window closed, browser crashed,
+    // profile lock lost), invalidate the cache so the next caller
+    // launches fresh instead of hitting "Target page, context or browser
+    // has been closed."
+    ctx.once('close', () => {
+      if (contextPromise === thisPromise) {
+        contextPromise = null;
+      }
+    });
+    return ctx;
   })();
-  return contextPromise;
+  contextPromise = thisPromise;
+  return thisPromise;
 }
 
 export async function openPage(url: string): Promise<Page> {
