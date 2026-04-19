@@ -6,6 +6,7 @@ export function runClaudeCli(prompt: string, timeoutMs = 120_000): Promise<strin
     let out = '';
     let err = '';
     const timer = setTimeout(() => { p.kill(); reject(new Error('claude CLI timeout')); }, timeoutMs);
+    p.on('error', e => { clearTimeout(timer); reject(e); });
     p.stdout.on('data', (d: Buffer) => { out += d.toString(); });
     p.stderr.on('data', (d: Buffer) => { err += d.toString(); });
     p.on('close', code => {
