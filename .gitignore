@@ -6,3 +6,5 @@ dist/
 apps/*/dist/
 data/
 .DS_Store
+test-results/
+playwright-report/
