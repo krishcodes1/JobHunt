@@ -27,9 +27,17 @@ export async function renderResumePdf(
 ): Promise<string> {
   const html = renderResumeHtml(tailoredMd);
   const page = await context.newPage();
-  await page.setContent(html, { waitUntil: 'domcontentloaded' });
-  await fs.mkdir(path.dirname(outPath), { recursive: true });
-  await page.pdf({ path: outPath, format: 'Letter', margin: { top: '0.5in', bottom: '0.5in', left: '0.5in', right: '0.5in' }, printBackground: false });
-  await page.close();
+  try {
+    await page.setContent(html, { waitUntil: 'domcontentloaded' });
+    await fs.mkdir(path.dirname(outPath), { recursive: true });
+    await page.pdf({
+      path: outPath,
+      format: 'Letter',
+      margin: { top: '0.5in', bottom: '0.5in', left: '0.5in', right: '0.5in' },
+      printBackground: false,
+    });
+  } finally {
+    await page.close().catch(() => { /* ignore close errors */ });
+  }
   return outPath;
 }
