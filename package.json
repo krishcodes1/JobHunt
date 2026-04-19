@@ -6,14 +6,20 @@
     "apps/*"
   ],
   "scripts": {
-    "predev": "npm --workspace apps/preload run build",
+    "rebuild:node": "npm rebuild better-sqlite3 keytar",
+    "rebuild:electron": "npm rebuild better-sqlite3 keytar --runtime=electron --target=30.5.1 --disturl=https://electronjs.org/headers",
+    "predev": "npm --workspace apps/preload run build && npm run rebuild:electron",
     "dev": "concurrently -n renderer,main,electron -c magenta,cyan,yellow \"npm --workspace apps/renderer run dev\" \"npm --workspace apps/main run dev\" \"wait-on http://localhost:5173 apps/main/dist/index.js && electron apps/main/dist/index.js\"",
+    "prebuild": "npm run rebuild:electron",
     "build": "npm --workspace apps/preload run build && npm --workspace apps/renderer run build && npm --workspace apps/main run build",
     "start": "electron apps/main/dist/index.js",
+    "pretest": "npm run rebuild:node",
     "test": "vitest run",
+    "pretest:integration": "npm run rebuild:node",
     "test:integration": "playwright test"
   },
   "devDependencies": {
+    "@electron/rebuild": "^4.0.3",
     "@playwright/test": "^1.44.0",
     "concurrently": "^8.2.2",
     "electron": "^30.0.0",

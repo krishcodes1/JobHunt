@@ -1,10 +1,21 @@
 import { defineConfig } from 'vite';
 import { builtinModules } from 'module';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 
-const pkg = JSON.parse(readFileSync(resolve(__dirname, 'package.json'), 'utf8')) as { dependencies?: Record<string, string> };
-const runtimeDeps = Object.keys(pkg.dependencies ?? {});
+// Externalize only modules that MUST be external at runtime:
+//   - electron + Node builtins (the Electron runtime supplies these).
+//   - Native modules with .node bindings (Vite cannot bundle them).
+//   - Bulky deps whose own loader finds internal files at runtime (Playwright
+//     has a bundled Chromium + JS loader that must stay on disk).
+// Pure-JS libraries (marked, linkedom) are BUNDLED so Vite transforms their
+// ESM sources to CJS. Externalizing an ESM-only package here produces a
+// require()-of-ESM error at startup — see marked v18+.
+const NATIVE_EXTERNALS = [
+  'better-sqlite3',
+  'keytar',
+  'playwright',
+  'playwright-core',
+  '@anthropic-ai/claude-agent-sdk',
+];
 
 export default defineConfig(({ mode }) => ({
   build: {
@@ -16,7 +27,7 @@ export default defineConfig(({ mode }) => ({
         'electron',
         ...builtinModules,
         ...builtinModules.map(m => `node:${m}`),
-        ...runtimeDeps,
+        ...NATIVE_EXTERNALS,
       ],
     },
     target: 'node20',
