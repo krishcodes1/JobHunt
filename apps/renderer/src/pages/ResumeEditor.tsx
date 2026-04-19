@@ -10,12 +10,16 @@ export function ResumeEditor() {
   useEffect(() => {
     api.resume.get().then(r => {
       if (r) { setBaseMd(r.base_md); setAllSkillsMd(r.all_skills_md); }
-    });
+    }).catch(e => console.error('resume:get failed', e));
   }, []);
 
   async function save() {
-    await api.resume.save({ base_md: baseMd, all_skills_md: allSkillsMd });
-    setSaved(true); setTimeout(() => setSaved(false), 1500);
+    try {
+      await api.resume.save({ base_md: baseMd, all_skills_md: allSkillsMd });
+      setSaved(true); setTimeout(() => setSaved(false), 1500);
+    } catch (e) {
+      console.error('resume:save failed', e);
+    }
   }
 
   return <div style={{ padding: 24 }}>
