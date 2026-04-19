@@ -38,37 +38,47 @@ export async function applyToJob(params: {
 
   const job_id = jobs.insert({ user_id, url, source: 'paste' });
 
-  const page = await openPage(url);
-  const html = await page.content();
-  const extracted = extractJobFromDom(html);
-  jobs.updateExtracted(job_id, extracted);
+  try {
+    const page = await openPage(url);
+    let extracted;
+    try {
+      const html = await page.content();
+      extracted = extractJobFromDom(html);
+    } finally {
+      await page.close().catch(() => { /* ignore */ });
+    }
+    jobs.updateExtracted(job_id, extracted);
 
-  const resume = resumes.getLatestByUser(user_id);
-  if (!resume) throw new Error('No resume on file. Save one in the editor first.');
+    const resume = resumes.getLatestByUser(user_id);
+    if (!resume) throw new Error('No resume on file. Save one in the editor first.');
 
-  const tailored = await tailorResume(session, {
-    base_md: resume.base_md,
-    all_skills_md: resume.all_skills_md,
-    jd_text: extracted.jd_text,
-  });
+    const tailored = await tailorResume(session, {
+      base_md: resume.base_md,
+      all_skills_md: resume.all_skills_md,
+      jd_text: extracted.jd_text,
+    });
 
-  const pdfPath = path.join(params.pdfDir ?? defaultPdfDir(), `job-${job_id}.pdf`);
-  const ctx = await getBrowserContext();
-  await renderResumePdf(ctx, tailored.tailored_md, pdfPath);
-  jobs.updateStatus(job_id, 'rendered');
+    const pdfPath = path.join(params.pdfDir ?? defaultPdfDir(), `job-${job_id}.pdf`);
+    const ctx = await getBrowserContext();
+    await renderResumePdf(ctx, tailored.tailored_md, pdfPath);
+    jobs.updateStatus(job_id, 'rendered');
 
-  const application_id = apps.insert({
-    job_id,
-    resume_version_id: resume.id,
-    tailored_md: tailored.tailored_md,
-    tailored_pdf_path: pdfPath,
-    mode: 'review',
-  });
+    const application_id = apps.insert({
+      job_id,
+      resume_version_id: resume.id,
+      tailored_md: tailored.tailored_md,
+      tailored_pdf_path: pdfPath,
+      mode: 'review',
+    });
 
-  return {
-    job_id,
-    application_id,
-    pdf_path: pdfPath,
-    fabrication_flags: tailored.fabrication.flagged,
-  };
+    return {
+      job_id,
+      application_id,
+      pdf_path: pdfPath,
+      fabrication_flags: tailored.fabrication.flagged,
+    };
+  } catch (err) {
+    jobs.updateStatus(job_id, 'failed');
+    throw err;
+  }
 }
