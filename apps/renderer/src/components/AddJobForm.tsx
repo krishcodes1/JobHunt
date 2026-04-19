@@ -24,8 +24,8 @@ export function AddJobForm(props: {
     }
   }
 
-  const inputDisabled = busy || !!props.disabled;
-  const buttonDisabled = inputDisabled || !url.trim();
+  const inputDisabled = busy;
+  const buttonDisabled = busy || !!props.disabled || !url.trim();
 
   return (
     <>
