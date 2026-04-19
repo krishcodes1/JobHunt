@@ -15,6 +15,10 @@ const NATIVE_EXTERNALS = [
   'playwright',
   'playwright-core',
   '@anthropic-ai/claude-agent-sdk',
+  // pdf-parse loads pdfjs at runtime via dynamic require — not bundleable by Rollup.
+  'pdf-parse',
+  // mammoth uses internal subpath imports that Rollup can't resolve under a single bundle.
+  'mammoth',
 ];
 
 export default defineConfig(({ mode }) => ({
