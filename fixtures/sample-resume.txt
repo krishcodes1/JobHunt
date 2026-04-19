@@ -1,0 +1,19 @@
+Jane Doe
+jane@example.com · (555) 123-4567 · New York, NY
+
+EXPERIENCE
+
+Software Engineering Intern, Acme Corp
+Summer 2025
+- Built a Python/FastAPI backend serving 2k RPS.
+- Designed PostgreSQL schemas; cut p99 query time by 40%.
+- Wrote integration tests in pytest.
+
+PROJECTS
+
+ExpenseTracker — Personal finance app (React + Node + Postgres).
+RoundRobinScheduler — CPU scheduling simulator in C++.
+
+SKILLS
+
+Python, JavaScript, TypeScript, React, Node.js, FastAPI, PostgreSQL, Git
