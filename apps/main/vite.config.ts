@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 import { builtinModules } from 'module';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
@@ -12,4 +12,7 @@ export default defineConfig({
     target: 'node20',
     minify: false,
   },
-});
+  define: {
+    'process.env.NODE_ENV': JSON.stringify(mode),
+  },
+}));

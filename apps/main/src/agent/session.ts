@@ -1,4 +1,4 @@
-import { getStoredToken } from './auth';
+import { runClaudeCli } from './cli-fallback';
 
 export interface AgentMessage { role: 'user' | 'assistant'; content: string; }
 
@@ -14,14 +14,17 @@ export interface AgentSession {
 }
 
 /**
- * Primary transport: Claude Agent SDK with OAuth token, wired in Task 11.
- * Phase 1a stub — downstream code that needs a session in tests uses FakeAgentSession.
+ * Claude Agent session backed by the user's installed `claude` CLI.
+ * Credits come from whatever subscription the CLI is authenticated under
+ * (typically Claude Max). No per-app OAuth needed for Phase 1a.
  */
 export class ClaudeAgentSession implements AgentSession {
-  constructor(private token: string) {}
-
-  async run(_messages: AgentMessage[], _tools: AgentToolDef[]): Promise<string> {
-    throw new Error('Not implemented — replace with actual SDK call in Task 11.');
+  async run(messages: AgentMessage[], _tools: AgentToolDef[]): Promise<string> {
+    // Phase 1a: no tools are called via the agent protocol.
+    // tailor_resume delegates to tailorResume() directly; read_page is
+    // orchestrator-driven. We only need a prompt-response channel.
+    const prompt = messages.map(m => m.content).join('\n\n');
+    return runClaudeCli(prompt);
   }
 }
 
@@ -33,7 +36,5 @@ export class FakeAgentSession implements AgentSession {
 }
 
 export async function createSession(): Promise<AgentSession> {
-  const token = await getStoredToken();
-  if (!token) throw new Error('Not authenticated. Run OAuth flow first.');
-  return new ClaudeAgentSession(token);
+  return new ClaudeAgentSession();
 }
