@@ -2,6 +2,7 @@ import { app, BrowserWindow } from 'electron';
 import { createMainWindow } from './window';
 import { registerIpcHandlers } from './ipc';
 import { getDb } from './db/client';
+import { closeAll } from './browser/runner';
 
 app.whenReady().then(() => {
   const db = getDb();
@@ -11,6 +12,10 @@ app.whenReady().then(() => {
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createMainWindow();
   });
+});
+
+app.on('before-quit', async () => {
+  await closeAll();
 });
 
 app.on('window-all-closed', () => {

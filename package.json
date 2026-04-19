@@ -2,20 +2,24 @@
   "name": "jobhunt",
   "private": true,
   "version": "0.0.1",
-  "workspaces": ["apps/*"],
+  "workspaces": [
+    "apps/*"
+  ],
   "scripts": {
-    "dev": "concurrently -n main,renderer -c cyan,magenta \"npm --workspace apps/main run dev\" \"npm --workspace apps/renderer run dev\"",
+    "predev": "npm --workspace apps/preload run build",
+    "dev": "concurrently -n renderer,main,electron -c magenta,cyan,yellow \"npm --workspace apps/renderer run dev\" \"npm --workspace apps/main run dev\" \"wait-on http://localhost:5173 apps/main/dist/index.js && electron apps/main/dist/index.js\"",
     "build": "npm --workspace apps/preload run build && npm --workspace apps/renderer run build && npm --workspace apps/main run build",
     "start": "electron apps/main/dist/index.js",
     "test": "vitest run",
     "test:integration": "playwright test"
   },
   "devDependencies": {
+    "@playwright/test": "^1.44.0",
     "concurrently": "^8.2.2",
     "electron": "^30.0.0",
     "typescript": "^5.4.0",
     "vite": "^5.2.0",
     "vitest": "^1.5.0",
-    "@playwright/test": "^1.44.0"
+    "wait-on": "^9.0.5"
   }
 }

@@ -10,6 +10,7 @@ interface JobHuntApi {
   };
   application: {
     getByJob: (job_id: number) => Promise<any>;
+    openPdf: (path: string) => Promise<string>;
   };
 }
 

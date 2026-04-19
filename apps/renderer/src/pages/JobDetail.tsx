@@ -23,7 +23,7 @@ export function JobDetail(props: { jobId: number; onBack: () => void }) {
     {state === 'ready' && <>
       <h2>Tailored Resume</h2>
       <pre style={{ whiteSpace: 'pre-wrap', background: '#f7f7f7', padding: 16 }}>{app.tailored_md}</pre>
-      <a href={`file://${app.tailored_pdf_path}`} target="_blank" rel="noreferrer">Open PDF</a>
+      <button onClick={() => api.application.openPdf(app.tailored_pdf_path)}>Open PDF</button>
     </>}
   </div>;
 }

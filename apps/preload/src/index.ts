@@ -12,6 +12,7 @@ const api = {
   },
   application: {
     getByJob: (job_id: number) => ipcRenderer.invoke('application:getByJob', { job_id }),
+    openPdf: (path: string) => ipcRenderer.invoke('application:openPdf', { path }),
   },
 };
 

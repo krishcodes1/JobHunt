@@ -1,4 +1,4 @@
-import { ipcMain } from 'electron';
+import { ipcMain, shell } from 'electron';
 import { getDb } from './db/client';
 import { applyToJob } from './flows/apply-to-job';
 import { createSession } from './agent/session';
@@ -6,32 +6,47 @@ import { JobsRepo } from './db/repositories/jobs';
 import { ResumesRepo } from './db/repositories/resumes';
 import { ApplicationsRepo } from './db/repositories/applications';
 
+function wrapHandler<T extends unknown[], R>(name: string, fn: (...args: T) => Promise<R>) {
+  return async (...args: T): Promise<R> => {
+    try {
+      return await fn(...args);
+    } catch (err) {
+      console.error(`[${name}]`, err);
+      throw err;
+    }
+  };
+}
+
 export function registerIpcHandlers(): void {
   ipcMain.handle('ping', () => 'pong');
 
-  ipcMain.handle('resume:get', async () => {
+  ipcMain.handle('resume:get', wrapHandler('resume:get', async () => {
     const db = getDb();
     return new ResumesRepo(db).getLatestByUser(1) ?? null;
-  });
+  }));
 
-  ipcMain.handle('resume:save', async (_e, { base_md, all_skills_md }: { base_md: string; all_skills_md: string }) => {
+  ipcMain.handle('resume:save', wrapHandler('resume:save', async (_e, { base_md, all_skills_md }: { base_md: string; all_skills_md: string }) => {
     const db = getDb();
     return new ResumesRepo(db).save(1, base_md, all_skills_md);
-  });
+  }));
 
-  ipcMain.handle('job:list', async () => {
+  ipcMain.handle('job:list', wrapHandler('job:list', async () => {
     const db = getDb();
     return new JobsRepo(db).listByUser(1);
-  });
+  }));
 
-  ipcMain.handle('job:apply', async (_e, { url }: { url: string }) => {
+  ipcMain.handle('job:apply', wrapHandler('job:apply', async (_e, { url }: { url: string }) => {
     const db = getDb();
     const session = await createSession();
     return applyToJob({ db, session, user_id: 1, url });
-  });
+  }));
 
-  ipcMain.handle('application:getByJob', async (_e, { job_id }: { job_id: number }) => {
+  ipcMain.handle('application:getByJob', wrapHandler('application:getByJob', async (_e, { job_id }: { job_id: number }) => {
     const db = getDb();
     return new ApplicationsRepo(db).getByJobId(job_id);
-  });
+  }));
+
+  ipcMain.handle('application:openPdf', wrapHandler('application:openPdf', async (_e, { path }: { path: string }) => {
+    return shell.openPath(path);
+  }));
 }
