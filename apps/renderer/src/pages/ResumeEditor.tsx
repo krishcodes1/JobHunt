@@ -8,6 +8,7 @@ export function ResumeEditor() {
   const [allSkillsMd, setAllSkillsMd] = useState('');
   const [saved, setSaved] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -35,6 +36,23 @@ export function ResumeEditor() {
     }
   }
 
+  async function handleUpload() {
+    try {
+      setError(null);
+      setUploading(true);
+      const res = await api.resume.importFromFile();
+      if (res) {
+        setBaseMd(res.base_md);
+        setAllSkillsMd(res.all_skills_md);
+      }
+    } catch (e: any) {
+      console.error('resume:importFromFile failed', e);
+      setError(e?.message ?? String(e));
+    } finally {
+      setUploading(false);
+    }
+  }
+
   return (
     <div className="jh-page">
       <header className="jh-page__header">
@@ -52,6 +70,23 @@ export function ResumeEditor() {
           <span>{error}</span>
         </div>
       )}
+
+      <section className="jh-upload">
+        <div className="jh-upload__body">
+          <div className="jh-upload__title">Upload your existing resume</div>
+          <p className="jh-upload__hint">
+            PDF or DOCX. JobHunt converts it to Markdown preserving every word exactly —
+            you can still edit below before saving.
+          </p>
+        </div>
+        <button
+          className="jh-btn jh-btn--ghost"
+          onClick={handleUpload}
+          disabled={uploading}
+        >
+          {uploading ? 'Parsing…' : 'Upload resume'}
+        </button>
+      </section>
 
       <section className="jh-section">
         <div className="jh-section__title">Base resume</div>

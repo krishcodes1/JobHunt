@@ -593,3 +593,32 @@ code { font-family: var(--jh-font-mono); font-size: 0.92em; }
   transition: color var(--jh-t-fast) var(--jh-ease);
 }
 .jh-link:hover { color: var(--jh-accent-hover); text-decoration: underline; }
+
+/* =========================================================================
+   Upload panel
+   ========================================================================= */
+
+.jh-upload {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--jh-s-4);
+  padding: var(--jh-s-4) var(--jh-s-5);
+  background: var(--jh-surface);
+  border: 1px dashed var(--jh-border-strong);
+  border-radius: var(--jh-r-lg);
+  margin-bottom: var(--jh-s-6);
+}
+.jh-upload__body { flex: 1; min-width: 0; }
+.jh-upload__title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--jh-text);
+  margin: 0 0 2px;
+}
+.jh-upload__hint {
+  font-size: 13px;
+  color: var(--jh-text-muted);
+  margin: 0;
+  line-height: 1.55;
+}
