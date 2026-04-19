@@ -5,6 +5,7 @@ const api = {
   resume: {
     get: () => ipcRenderer.invoke('resume:get'),
     save: (data: { base_md: string; all_skills_md: string }) => ipcRenderer.invoke('resume:save', data),
+    importFromFile: () => ipcRenderer.invoke('resume:importFromFile'),
   },
   job: {
     list: () => ipcRenderer.invoke('job:list'),

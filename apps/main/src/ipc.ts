@@ -1,4 +1,4 @@
-import { ipcMain, shell } from 'electron';
+import { ipcMain, shell, BrowserWindow } from 'electron';
 import { getDb } from './db/client';
 import { applyToJob } from './flows/apply-to-job';
 import { createSession } from './agent/session';
@@ -29,6 +29,13 @@ export function registerIpcHandlers(): void {
   ipcMain.handle('resume:save', wrapHandler('resume:save', async (_e, { base_md, all_skills_md }: { base_md: string; all_skills_md: string }) => {
     const db = getDb();
     return new ResumesRepo(db).save(1, base_md, all_skills_md);
+  }));
+
+  ipcMain.handle('resume:importFromFile', wrapHandler('resume:importFromFile', async (e) => {
+    const session = await createSession();
+    const sender = BrowserWindow.fromWebContents(e.sender) ?? undefined;
+    const { importFromFile } = await import('./resume/import');
+    return importFromFile(session, { window: sender });
   }));
 
   ipcMain.handle('job:list', wrapHandler('job:list', async () => {

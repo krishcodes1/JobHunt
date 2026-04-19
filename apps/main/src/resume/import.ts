@@ -1,5 +1,8 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { dialog, BrowserWindow } from 'electron';
+import { AgentSession } from '../agent/session';
+import { parseResume, ParseResumeOutput } from '../agent/tools/parse-resume';
 
 export type SupportedFormat = 'pdf' | 'docx';
 
@@ -33,4 +36,31 @@ export async function extractText(filePath: string): Promise<{ format: Supported
   const text = (res.value ?? '').trim();
   if (!text) throw new Error('No text found in the DOCX.');
   return { format, text };
+}
+
+export async function pickFile(window?: BrowserWindow): Promise<string | null> {
+  const opts: Electron.OpenDialogOptions = {
+    title: 'Select your résumé (PDF or DOCX)',
+    properties: ['openFile'],
+    filters: [
+      { name: 'Résumé (PDF or DOCX)', extensions: ['pdf', 'docx'] },
+      { name: 'All Files', extensions: ['*'] },
+    ],
+  };
+  const res = window
+    ? await dialog.showOpenDialog(window, opts)
+    : await dialog.showOpenDialog(opts);
+  if (res.canceled || !res.filePaths[0]) return null;
+  return res.filePaths[0];
+}
+
+export async function importFromFile(
+  session: AgentSession,
+  opts: { filePath?: string; window?: BrowserWindow }
+): Promise<(ParseResumeOutput & { filePath: string }) | null> {
+  const filePath = opts.filePath ?? (await pickFile(opts.window));
+  if (!filePath) return null;
+  const { text } = await extractText(filePath);
+  const parsed = await parseResume(session, text);
+  return { ...parsed, filePath };
 }

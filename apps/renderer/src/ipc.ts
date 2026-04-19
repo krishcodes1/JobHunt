@@ -3,6 +3,7 @@ interface JobHuntApi {
   resume: {
     get: () => Promise<{ id: number; user_id: number; base_md: string; all_skills_md: string; created_at: number } | null>;
     save: (data: { base_md: string; all_skills_md: string }) => Promise<number>;
+    importFromFile: () => Promise<{ base_md: string; all_skills_md: string; filePath: string } | null>;
   };
   job: {
     list: () => Promise<import('./types').Job[]>;
