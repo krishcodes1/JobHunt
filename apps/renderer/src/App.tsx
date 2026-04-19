@@ -1,10 +1,20 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
+import { Dashboard } from './pages/Dashboard';
+import { ResumeEditor } from './pages/ResumeEditor';
+import { JobDetail } from './pages/JobDetail';
+
+type View = { name: 'dashboard' } | { name: 'resume' } | { name: 'job'; id: number };
 
 export function App() {
-  const [pong, setPong] = useState<string>('...');
-  useEffect(() => { (window as any).jobhunt?.ping().then(setPong); }, []);
-  return <div style={{ padding: 24, fontFamily: 'system-ui' }}>
-    <h1>JobHunt</h1>
-    <p>Bridge: {pong}</p>
+  const [view, setView] = useState<View>({ name: 'dashboard' });
+  return <div style={{ fontFamily: 'system-ui' }}>
+    <nav style={{ padding: 12, borderBottom: '1px solid #eee', display: 'flex', gap: 16 }}>
+      <strong>JobHunt</strong>
+      <a href="#" onClick={e => { e.preventDefault(); setView({ name: 'dashboard' }); }}>Dashboard</a>
+      <a href="#" onClick={e => { e.preventDefault(); setView({ name: 'resume' }); }}>Resume</a>
+    </nav>
+    {view.name === 'dashboard' && <Dashboard onOpenJob={id => setView({ name: 'job', id })} />}
+    {view.name === 'resume' && <ResumeEditor />}
+    {view.name === 'job' && <JobDetail jobId={view.id} onBack={() => setView({ name: 'dashboard' })} />}
   </div>;
 }
