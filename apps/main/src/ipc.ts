@@ -5,6 +5,7 @@ import { createSession } from './agent/session';
 import { JobsRepo } from './db/repositories/jobs';
 import { ResumesRepo } from './db/repositories/resumes';
 import { ApplicationsRepo } from './db/repositories/applications';
+import { checkFabrication } from './agent/tools/fabrication-guard';
 
 function wrapHandler<T extends unknown[], R>(name: string, fn: (...args: T) => Promise<R>) {
   return async (...args: T): Promise<R> => {
@@ -43,7 +44,14 @@ export function registerIpcHandlers(): void {
 
   ipcMain.handle('application:getByJob', wrapHandler('application:getByJob', async (_e, { job_id }: { job_id: number }) => {
     const db = getDb();
-    return new ApplicationsRepo(db).getByJobId(job_id);
+    const app = new ApplicationsRepo(db).getByJobId(job_id);
+    if (!app) return null;
+    const job = new JobsRepo(db).getById(job_id);
+    const resume = new ResumesRepo(db).getLatestByUser(1);
+    const fabrication_flags = resume
+      ? checkFabrication(resume.base_md, resume.all_skills_md, app.tailored_md).flagged
+      : [];
+    return { ...app, job: job ?? null, fabrication_flags };
   }));
 
   ipcMain.handle('application:openPdf', wrapHandler('application:openPdf', async (_e, { path }: { path: string }) => {

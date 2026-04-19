@@ -1,12 +1,34 @@
 import React from 'react';
 import type { Job } from '../types';
 
+function statusToPill(status: string): { variant: 'neutral' | 'accent' | 'success' | 'warning' | 'error'; label: string } {
+  switch (status) {
+    case 'queued':    return { variant: 'neutral', label: 'Queued' };
+    case 'extracted': return { variant: 'accent',  label: 'Extracted' };
+    case 'tailored':  return { variant: 'accent',  label: 'Tailored' };
+    case 'rendered':  return { variant: 'success', label: 'Ready' };
+    case 'blocked':   return { variant: 'warning', label: 'Blocked' };
+    case 'failed':    return { variant: 'error',   label: 'Failed' };
+    default:          return { variant: 'neutral', label: status };
+  }
+}
+
 export function JobCard(props: { job: Job; onOpen: (id: number) => void }) {
   const j = props.job;
-  return <div onClick={() => props.onOpen(j.id)}
-    style={{ border: '1px solid #ddd', padding: 12, borderRadius: 6, marginBottom: 8, cursor: 'pointer' }}>
-    <div style={{ fontWeight: 600 }}>{j.title ?? '(extracting…)'}</div>
-    <div style={{ color: '#666' }}>{j.company ?? ''}</div>
-    <div style={{ fontSize: 12, color: '#999' }}>{j.status}</div>
-  </div>;
+  const pill = statusToPill(j.status);
+  return (
+    <button
+      type="button"
+      className="jh-job-card"
+      onClick={() => props.onOpen(j.id)}
+      aria-label={`Open ${j.title ?? 'untitled job'} at ${j.company ?? 'unknown company'}`}
+    >
+      <div className="jh-job-card__row">
+        <div className="jh-job-card__title">{j.title ?? 'Extracting…'}</div>
+        <span className={`jh-pill jh-pill--${pill.variant}`}>{pill.label}</span>
+      </div>
+      <p className="jh-job-card__company">{j.company ?? 'Unknown company'}</p>
+      <div className="jh-job-card__url" title={j.url}>{j.url}</div>
+    </button>
+  );
 }

@@ -7,14 +7,45 @@ type View = { name: 'dashboard' } | { name: 'resume' } | { name: 'job'; id: numb
 
 export function App() {
   const [view, setView] = useState<View>({ name: 'dashboard' });
-  return <div style={{ fontFamily: 'system-ui' }}>
-    <nav style={{ padding: 12, borderBottom: '1px solid #eee', display: 'flex', gap: 16 }}>
-      <strong>JobHunt</strong>
-      <a href="#" onClick={e => { e.preventDefault(); setView({ name: 'dashboard' }); }}>Dashboard</a>
-      <a href="#" onClick={e => { e.preventDefault(); setView({ name: 'resume' }); }}>Resume</a>
-    </nav>
-    {view.name === 'dashboard' && <Dashboard onOpenJob={id => setView({ name: 'job', id })} />}
-    {view.name === 'resume' && <ResumeEditor />}
-    {view.name === 'job' && <JobDetail jobId={view.id} onBack={() => setView({ name: 'dashboard' })} />}
-  </div>;
+
+  const navigate = (v: View) => (e?: React.MouseEvent) => {
+    e?.preventDefault();
+    setView(v);
+  };
+
+  return (
+    <div className="jh-app">
+      <nav className="jh-nav" aria-label="Primary">
+        <div className="jh-nav__brand">JobHunt</div>
+        <a
+          href="#"
+          className="jh-nav__link"
+          aria-current={view.name === 'dashboard' || view.name === 'job' ? 'page' : undefined}
+          onClick={navigate({ name: 'dashboard' })}
+        >
+          Applications
+        </a>
+        <a
+          href="#"
+          className="jh-nav__link"
+          aria-current={view.name === 'resume' ? 'page' : undefined}
+          onClick={navigate({ name: 'resume' })}
+        >
+          Resume
+        </a>
+      </nav>
+      <main>
+        {view.name === 'dashboard' && (
+          <Dashboard
+            onOpenJob={id => setView({ name: 'job', id })}
+            onGoResume={navigate({ name: 'resume' })}
+          />
+        )}
+        {view.name === 'resume' && <ResumeEditor />}
+        {view.name === 'job' && (
+          <JobDetail jobId={view.id} onBack={() => setView({ name: 'dashboard' })} />
+        )}
+      </main>
+    </div>
+  );
 }

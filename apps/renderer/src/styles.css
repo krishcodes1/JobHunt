@@ -1,0 +1,595 @@
+/* =========================================================================
+   Design tokens
+   ========================================================================= */
+
+:root {
+  /* Neutrals — warm (tinted toward stone, not pure gray) */
+  --jh-bg:            #FAFAF9;
+  --jh-surface:       #FFFFFF;
+  --jh-surface-muted: #F5F5F4;
+  --jh-surface-sunken:#EFEDEB;
+  --jh-border:        #E7E5E4;
+  --jh-border-strong: #D6D3D1;
+  --jh-text:          #1C1917;
+  --jh-text-muted:    #57534E;
+  --jh-text-subtle:   #A8A29E;
+
+  /* Accent — indigo */
+  --jh-accent:        #4F46E5;
+  --jh-accent-hover:  #4338CA;
+  --jh-accent-soft:   #EEF2FF;
+  --jh-accent-border: #C7D2FE;
+  --jh-accent-text:   #3730A3;
+
+  /* Semantic */
+  --jh-success:       #059669;
+  --jh-success-soft:  #D1FAE5;
+  --jh-success-text:  #065F46;
+  --jh-warning:       #B45309;
+  --jh-warning-soft:  #FEF3C7;
+  --jh-warning-text:  #92400E;
+  --jh-error:         #DC2626;
+  --jh-error-soft:    #FEE2E2;
+  --jh-error-text:    #991B1B;
+
+  /* Spacing — 4px scale */
+  --jh-s-1: 4px;
+  --jh-s-2: 8px;
+  --jh-s-3: 12px;
+  --jh-s-4: 16px;
+  --jh-s-5: 20px;
+  --jh-s-6: 24px;
+  --jh-s-8: 32px;
+  --jh-s-10: 40px;
+  --jh-s-12: 48px;
+  --jh-s-16: 64px;
+
+  /* Type */
+  --jh-font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Helvetica, Arial, sans-serif;
+  --jh-font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+
+  /* Radii */
+  --jh-r-sm: 4px;
+  --jh-r-md: 8px;
+  --jh-r-lg: 12px;
+
+  /* Shadows */
+  --jh-shadow-sm: 0 1px 2px rgba(28, 25, 23, 0.04), 0 1px 3px rgba(28, 25, 23, 0.02);
+  --jh-shadow-md: 0 4px 12px rgba(28, 25, 23, 0.06), 0 1px 3px rgba(28, 25, 23, 0.04);
+
+  /* Motion */
+  --jh-ease:    cubic-bezier(0.22, 1, 0.36, 1);
+  --jh-t-fast:  120ms;
+  --jh-t-med:   220ms;
+}
+
+/* =========================================================================
+   Reset & base
+   ========================================================================= */
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  font-family: var(--jh-font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--jh-text);
+  background: var(--jh-bg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+button { font: inherit; color: inherit; }
+input, textarea { font: inherit; color: inherit; }
+code { font-family: var(--jh-font-mono); font-size: 0.92em; }
+
+::selection { background: var(--jh-accent-soft); color: var(--jh-accent-text); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* =========================================================================
+   App shell + nav
+   ========================================================================= */
+
+.jh-app { min-height: 100%; display: flex; flex-direction: column; }
+
+.jh-nav {
+  display: flex; align-items: center; gap: var(--jh-s-4);
+  padding: var(--jh-s-3) var(--jh-s-8);
+  border-bottom: 1px solid var(--jh-border);
+  background: var(--jh-surface);
+  position: sticky; top: 0; z-index: 10;
+}
+.jh-nav__brand {
+  font-weight: 600;
+  font-size: 15px;
+  letter-spacing: -0.01em;
+  margin-right: var(--jh-s-4);
+}
+.jh-nav__brand::before {
+  content: "";
+  display: inline-block;
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--jh-accent);
+  margin-right: var(--jh-s-2);
+  vertical-align: 2px;
+}
+.jh-nav__link {
+  color: var(--jh-text-muted);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 500;
+  padding: 6px 10px;
+  border-radius: var(--jh-r-sm);
+  transition: color var(--jh-t-fast) var(--jh-ease), background var(--jh-t-fast) var(--jh-ease);
+}
+.jh-nav__link:hover { color: var(--jh-text); background: var(--jh-surface-muted); }
+.jh-nav__link[aria-current="page"] {
+  color: var(--jh-text);
+  background: var(--jh-surface-muted);
+}
+
+/* =========================================================================
+   Page + layout
+   ========================================================================= */
+
+.jh-page {
+  flex: 1;
+  max-width: 880px;
+  width: 100%;
+  margin: 0 auto;
+  padding: var(--jh-s-10) var(--jh-s-8);
+}
+.jh-page__header { margin-bottom: var(--jh-s-8); }
+.jh-page__title {
+  font-size: 28px; line-height: 1.2;
+  letter-spacing: -0.02em;
+  margin: 0 0 var(--jh-s-2);
+  font-weight: 600;
+}
+.jh-page__subtitle {
+  font-size: 15px;
+  color: var(--jh-text-muted);
+  margin: 0;
+  max-width: 620px;
+}
+
+.jh-section { margin-top: var(--jh-s-8); }
+.jh-section__title {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--jh-text-muted);
+  margin: 0 0 var(--jh-s-1);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.jh-section__hint {
+  font-size: 13px;
+  color: var(--jh-text-muted);
+  margin: 0 0 var(--jh-s-3);
+  line-height: 1.55;
+}
+.jh-section__hint code {
+  background: var(--jh-surface-muted);
+  padding: 1px 6px;
+  border-radius: 3px;
+}
+
+.jh-stack > * + * { margin-top: var(--jh-s-3); }
+.jh-row { display: flex; align-items: center; gap: var(--jh-s-3); }
+
+/* =========================================================================
+   Inputs
+   ========================================================================= */
+
+.jh-input, .jh-url-input {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--jh-border);
+  border-radius: var(--jh-r-md);
+  background: var(--jh-surface);
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--jh-text);
+  transition: border-color var(--jh-t-fast) var(--jh-ease),
+              box-shadow var(--jh-t-fast) var(--jh-ease);
+}
+.jh-url-input { font-family: var(--jh-font-mono); }
+.jh-input::placeholder, .jh-url-input::placeholder { color: var(--jh-text-subtle); }
+.jh-input:focus, .jh-url-input:focus {
+  outline: none;
+  border-color: var(--jh-accent);
+  box-shadow: 0 0 0 3px var(--jh-accent-soft);
+}
+.jh-input:disabled, .jh-url-input:disabled {
+  background: var(--jh-surface-muted);
+  color: var(--jh-text-muted);
+  cursor: not-allowed;
+}
+
+/* =========================================================================
+   Buttons
+   ========================================================================= */
+
+.jh-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  gap: var(--jh-s-2);
+  padding: 9px 16px;
+  border: 1px solid transparent;
+  border-radius: var(--jh-r-md);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--jh-t-fast) var(--jh-ease),
+              border-color var(--jh-t-fast) var(--jh-ease),
+              color var(--jh-t-fast) var(--jh-ease),
+              transform var(--jh-t-fast) var(--jh-ease),
+              opacity var(--jh-t-fast) var(--jh-ease);
+}
+.jh-btn:active:not(:disabled) { transform: translateY(1px); }
+.jh-btn:focus-visible { outline: 2px solid var(--jh-accent); outline-offset: 2px; }
+.jh-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.jh-btn--primary {
+  background: var(--jh-accent); color: #FFFFFF;
+}
+.jh-btn--primary:hover:not(:disabled) { background: var(--jh-accent-hover); }
+
+.jh-btn--ghost {
+  background: var(--jh-surface); color: var(--jh-text-muted); border-color: var(--jh-border);
+}
+.jh-btn--ghost:hover:not(:disabled) { color: var(--jh-text); border-color: var(--jh-border-strong); }
+
+.jh-btn__icon { display: inline-flex; }
+
+/* Back-link style button */
+.jh-back {
+  display: inline-flex; align-items: center; gap: var(--jh-s-1);
+  background: none; border: none;
+  color: var(--jh-text-muted);
+  font-size: 13px; font-weight: 500;
+  cursor: pointer;
+  padding: 6px 8px;
+  margin: 0 0 var(--jh-s-4) -8px;
+  border-radius: var(--jh-r-sm);
+  transition: color var(--jh-t-fast) var(--jh-ease), background var(--jh-t-fast) var(--jh-ease);
+}
+.jh-back:hover { color: var(--jh-text); background: var(--jh-surface-muted); }
+
+/* =========================================================================
+   Pills / status tags
+   ========================================================================= */
+
+.jh-pill {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.jh-pill::before {
+  content: "";
+  width: 5px; height: 5px; border-radius: 50%;
+  background: currentColor;
+  display: inline-block;
+  opacity: 0.9;
+}
+.jh-pill--neutral { background: var(--jh-surface-sunken); color: var(--jh-text-muted); }
+.jh-pill--accent  { background: var(--jh-accent-soft);    color: var(--jh-accent-text); }
+.jh-pill--success { background: var(--jh-success-soft);   color: var(--jh-success-text); }
+.jh-pill--warning { background: var(--jh-warning-soft);   color: var(--jh-warning-text); }
+.jh-pill--error   { background: var(--jh-error-soft);     color: var(--jh-error-text); }
+
+/* =========================================================================
+   Job card
+   ========================================================================= */
+
+.jh-job-list { display: flex; flex-direction: column; gap: var(--jh-s-2); }
+
+.jh-job-card {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: var(--jh-s-4) var(--jh-s-5);
+  background: var(--jh-surface);
+  border: 1px solid var(--jh-border);
+  border-radius: var(--jh-r-md);
+  cursor: pointer;
+  transition: border-color var(--jh-t-fast) var(--jh-ease),
+              box-shadow var(--jh-t-fast) var(--jh-ease),
+              transform var(--jh-t-fast) var(--jh-ease);
+}
+.jh-job-card:hover {
+  border-color: var(--jh-border-strong);
+  box-shadow: var(--jh-shadow-sm);
+  transform: translateY(-1px);
+}
+.jh-job-card:focus-visible {
+  outline: 2px solid var(--jh-accent);
+  outline-offset: 2px;
+}
+.jh-job-card__row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--jh-s-3);
+  margin-bottom: 2px;
+}
+.jh-job-card__title {
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--jh-text);
+  line-height: 1.35;
+}
+.jh-job-card__company {
+  color: var(--jh-text-muted);
+  font-size: 13px;
+  margin: 0 0 var(--jh-s-2);
+}
+.jh-job-card__url {
+  font-size: 12px;
+  color: var(--jh-text-subtle);
+  font-family: var(--jh-font-mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* =========================================================================
+   Paste URL form
+   ========================================================================= */
+
+.jh-add-job {
+  display: flex;
+  gap: var(--jh-s-2);
+  margin-bottom: var(--jh-s-3);
+}
+.jh-add-job .jh-url-input { flex: 1; }
+
+.jh-form-error {
+  padding: 10px 12px;
+  background: var(--jh-error-soft);
+  color: var(--jh-error-text);
+  border: 1px solid #FECACA;
+  border-radius: var(--jh-r-md);
+  font-size: 13px;
+  line-height: 1.5;
+  margin-bottom: var(--jh-s-6);
+  word-break: break-word;
+}
+
+.jh-form-hint {
+  font-size: 12px;
+  color: var(--jh-text-subtle);
+  margin: 0 0 var(--jh-s-6);
+}
+
+/* =========================================================================
+   Onboarding panel
+   ========================================================================= */
+
+.jh-onboarding {
+  padding: var(--jh-s-5) var(--jh-s-6);
+  background: linear-gradient(135deg, #EEF2FF 0%, #FAF5FF 100%);
+  border: 1px solid var(--jh-accent-border);
+  border-radius: var(--jh-r-lg);
+  margin-bottom: var(--jh-s-6);
+}
+.jh-onboarding__title {
+  font-size: 12px;
+  font-weight: 600;
+  margin: 0 0 var(--jh-s-3);
+  color: var(--jh-accent-text);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.jh-onboarding__steps {
+  margin: 0; padding: 0; list-style: none;
+  display: flex; flex-direction: column; gap: 10px;
+  font-size: 14px; color: var(--jh-text);
+}
+.jh-onboarding__step { display: flex; align-items: flex-start; gap: 10px; }
+.jh-onboarding__num {
+  flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  background: var(--jh-accent-border);
+  color: var(--jh-accent-text);
+  font-size: 11px; font-weight: 600;
+  margin-top: 1px;
+}
+.jh-onboarding__step--done { opacity: 0.55; }
+.jh-onboarding__step--done .jh-onboarding__num {
+  background: var(--jh-success-soft);
+  color: var(--jh-success-text);
+}
+
+/* =========================================================================
+   Empty state
+   ========================================================================= */
+
+.jh-empty {
+  text-align: center;
+  padding: var(--jh-s-12) var(--jh-s-6);
+  background: var(--jh-surface);
+  border: 1px dashed var(--jh-border-strong);
+  border-radius: var(--jh-r-lg);
+  color: var(--jh-text-muted);
+}
+.jh-empty__icon {
+  display: inline-flex;
+  margin-bottom: var(--jh-s-3);
+  color: var(--jh-text-subtle);
+}
+.jh-empty__title {
+  color: var(--jh-text);
+  font-weight: 500;
+  font-size: 15px;
+  margin: 0 0 var(--jh-s-2);
+}
+.jh-empty__body {
+  max-width: 420px;
+  margin: 0 auto;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+/* =========================================================================
+   Saved indicator
+   ========================================================================= */
+
+.jh-save-row {
+  display: flex; align-items: center; gap: var(--jh-s-3);
+  margin-top: var(--jh-s-6);
+}
+.jh-saved-indicator {
+  display: inline-flex; align-items: center; gap: 6px;
+  color: var(--jh-success);
+  font-size: 13px;
+  font-weight: 500;
+  animation: jh-fade-in 220ms var(--jh-ease);
+}
+@keyframes jh-fade-in {
+  from { opacity: 0; transform: translateY(-3px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* =========================================================================
+   Job detail
+   ========================================================================= */
+
+.jh-job-header { margin-bottom: var(--jh-s-6); }
+.jh-job-header__title {
+  font-size: 24px;
+  line-height: 1.2;
+  font-weight: 600;
+  margin: 0 0 var(--jh-s-2);
+  letter-spacing: -0.01em;
+}
+.jh-job-header__meta {
+  display: flex; align-items: center; gap: var(--jh-s-3);
+  font-size: 14px;
+  color: var(--jh-text-muted);
+  margin: 0;
+  flex-wrap: wrap;
+}
+.jh-job-header__meta a {
+  color: var(--jh-text-subtle);
+  font-family: var(--jh-font-mono);
+  font-size: 12px;
+  text-decoration: none;
+  max-width: 420px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.jh-job-header__meta a:hover { color: var(--jh-text-muted); text-decoration: underline; }
+
+.jh-tailored-md {
+  white-space: pre-wrap;
+  background: var(--jh-surface);
+  border: 1px solid var(--jh-border);
+  border-radius: var(--jh-r-md);
+  padding: var(--jh-s-5) var(--jh-s-6);
+  font-family: var(--jh-font-mono);
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--jh-text);
+  max-height: 520px;
+  overflow-y: auto;
+  margin: 0;
+}
+
+/* =========================================================================
+   Banners (warning / info / error)
+   ========================================================================= */
+
+.jh-banner {
+  display: flex;
+  gap: var(--jh-s-3);
+  align-items: flex-start;
+  padding: 10px 14px;
+  border-radius: var(--jh-r-md);
+  font-size: 13px;
+  line-height: 1.55;
+  margin-bottom: var(--jh-s-4);
+  border: 1px solid transparent;
+}
+.jh-banner__icon { flex-shrink: 0; margin-top: 1px; }
+.jh-banner--warning {
+  background: var(--jh-warning-soft); color: var(--jh-warning-text); border-color: #FDE68A;
+}
+.jh-banner--error {
+  background: var(--jh-error-soft); color: var(--jh-error-text); border-color: #FECACA;
+}
+.jh-banner--info {
+  background: var(--jh-accent-soft); color: var(--jh-accent-text); border-color: var(--jh-accent-border);
+}
+
+/* =========================================================================
+   Markdown editor wrapper (CodeMirror)
+   ========================================================================= */
+
+.jh-md-editor {
+  border: 1px solid var(--jh-border);
+  border-radius: var(--jh-r-md);
+  overflow: hidden;
+  background: var(--jh-surface);
+  transition: border-color var(--jh-t-fast) var(--jh-ease),
+              box-shadow var(--jh-t-fast) var(--jh-ease);
+}
+.jh-md-editor:focus-within {
+  border-color: var(--jh-accent);
+  box-shadow: 0 0 0 3px var(--jh-accent-soft);
+}
+.jh-md-editor .cm-editor { font-size: 13.5px; }
+.jh-md-editor .cm-editor.cm-focused { outline: none; }
+.jh-md-editor .cm-scroller { font-family: var(--jh-font-mono); }
+.jh-md-editor .cm-gutters {
+  background: var(--jh-surface-muted);
+  border-right: 1px solid var(--jh-border);
+}
+
+/* =========================================================================
+   Loading skeleton
+   ========================================================================= */
+
+.jh-skeleton {
+  background: linear-gradient(90deg,
+    var(--jh-surface-muted) 0%,
+    var(--jh-surface-sunken) 50%,
+    var(--jh-surface-muted) 100%);
+  background-size: 200% 100%;
+  animation: jh-shimmer 1.4s infinite ease-in-out;
+  border-radius: var(--jh-r-sm);
+}
+@keyframes jh-shimmer {
+  0%   { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* =========================================================================
+   Links
+   ========================================================================= */
+
+.jh-link {
+  color: var(--jh-accent);
+  text-decoration: none;
+  cursor: pointer;
+  font-weight: 500;
+  transition: color var(--jh-t-fast) var(--jh-ease);
+}
+.jh-link:hover { color: var(--jh-accent-hover); text-decoration: underline; }
