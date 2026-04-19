@@ -1,8 +1,12 @@
-import { app, BrowserWindow, ipcMain } from 'electron';
+import { app, BrowserWindow } from 'electron';
 import { createMainWindow } from './window';
+import { registerIpcHandlers } from './ipc';
+import { getDb } from './db/client';
 
 app.whenReady().then(() => {
-  ipcMain.handle('ping', () => 'pong');
+  const db = getDb();
+  db.prepare(`INSERT OR IGNORE INTO users (id, name, email) VALUES (1, 'Me', 'me@local')`).run();
+  registerIpcHandlers();
   createMainWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createMainWindow();

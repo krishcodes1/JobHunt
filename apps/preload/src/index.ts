@@ -2,6 +2,17 @@ import { contextBridge, ipcRenderer } from 'electron';
 
 const api = {
   ping: () => ipcRenderer.invoke('ping'),
+  resume: {
+    get: () => ipcRenderer.invoke('resume:get'),
+    save: (data: { base_md: string; all_skills_md: string }) => ipcRenderer.invoke('resume:save', data),
+  },
+  job: {
+    list: () => ipcRenderer.invoke('job:list'),
+    apply: (url: string) => ipcRenderer.invoke('job:apply', { url }),
+  },
+  application: {
+    getByJob: (job_id: number) => ipcRenderer.invoke('application:getByJob', { job_id }),
+  },
 };
 
 contextBridge.exposeInMainWorld('jobhunt', api);
