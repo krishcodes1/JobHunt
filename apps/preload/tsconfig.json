@@ -1,0 +1,3 @@
+{ "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "outDir": "dist", "module": "CommonJS", "moduleResolution": "Node", "types": ["node"] },
+  "include": ["src/**/*"] }
