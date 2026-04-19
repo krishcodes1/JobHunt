@@ -9,6 +9,7 @@ const STOPWORDS = new Set([
   'I', 'A', 'An', 'The', 'And', 'Or', 'But', 'For', 'With', 'To', 'In', 'On', 'At',
   'Of', 'By', 'As', 'Is', 'Was', 'Were', 'Be', 'Been', 'Kris', 'Experience',
   'Summary', 'Skills', 'Education', 'Projects', 'Built', 'Used', 'Led', 'Developed',
+  'SUMMARY', 'SKILLS', 'EDUCATION', 'PROJECTS', 'EXPERIENCE',
 ]);
 
 export function checkFabrication(

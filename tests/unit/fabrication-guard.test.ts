@@ -22,4 +22,10 @@ describe('checkFabrication', () => {
     const res = checkFabrication(baseMd, skillsMd, tailoredMd);
     expect(res.flagged).toContain('Google');
   });
+
+  it('does not flag ALL-CAPS section headers like PROJECTS, EXPERIENCE, SKILLS', () => {
+    const tailoredMd = `# Kris\n## EXPERIENCE\n## PROJECTS\n## SKILLS`;
+    const res = checkFabrication(baseMd, skillsMd, tailoredMd);
+    expect(res.flagged).toEqual([]);
+  });
 });

@@ -19,7 +19,15 @@ export async function tailorResume(session: AgentSession, input: TailorInput): P
     [{ role: 'user', content: SYSTEM + '\n\n' + user }],
     []
   );
-  const parsed = JSON.parse(raw) as { tailored_md: string };
+  let parsed: { tailored_md?: unknown };
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new Error(`tailorResume: model did not return valid JSON. Raw: ${raw.slice(0, 200)}`);
+  }
+  if (typeof parsed.tailored_md !== 'string') {
+    throw new Error('tailorResume: response JSON missing string field "tailored_md"');
+  }
   const fabrication = checkFabrication(input.base_md, input.all_skills_md, parsed.tailored_md);
   return { tailored_md: parsed.tailored_md, fabrication };
 }

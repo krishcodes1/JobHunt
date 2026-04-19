@@ -38,4 +38,22 @@ describe('tailorResume', () => {
     });
     expect(out.fabrication.flagged).toEqual(expect.arrayContaining(['Kubernetes', 'Google']));
   });
+
+  it('throws a clear error when the model returns non-JSON', async () => {
+    const session = new FakeAgentSession('not json');
+    await expect(tailorResume(session, {
+      base_md: F('base-resume.md'),
+      all_skills_md: F('all-skills.md'),
+      jd_text: F('sample-jd.txt'),
+    })).rejects.toThrow(/did not return valid JSON/);
+  });
+
+  it('throws a clear error when the model omits tailored_md', async () => {
+    const session = new FakeAgentSession('{}');
+    await expect(tailorResume(session, {
+      base_md: F('base-resume.md'),
+      all_skills_md: F('all-skills.md'),
+      jd_text: F('sample-jd.txt'),
+    })).rejects.toThrow(/missing string field/);
+  });
 });
