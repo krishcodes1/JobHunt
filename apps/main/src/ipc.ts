@@ -6,7 +6,9 @@ import { JobsRepo } from './db/repositories/jobs';
 import { ResumesRepo } from './db/repositories/resumes';
 import { ApplicationsRepo } from './db/repositories/applications';
 import { UsersRepo } from './db/repositories/users';
+import { InterviewPrepsRepo, RoundType } from './db/repositories/interview-preps';
 import { checkFabrication } from './agent/tools/fabrication-guard';
+import { prepForInterview } from './agent/tools/prep-for-interview';
 import { submitApplication } from './flows/submit-application';
 import { deliver, cancel } from './flows/pause-registry';
 import { importFromFile } from './resume/import';
@@ -108,5 +110,86 @@ export function registerIpcHandlers(): void {
   ipcMain.handle('applyContinue:cancel', wrapHandler('applyContinue:cancel',
     async (_e, args: { application_id: number; kind: 'login' | 'signup' | 'code' }) =>
       cancel(args.application_id, args.kind, 'User canceled')
+  ));
+
+  // -------------------------------------------------------------------------
+  // Phase 6b: interview-prep packs
+  // -------------------------------------------------------------------------
+  ipcMain.handle('interviewPrep:generate', wrapHandler('interviewPrep:generate',
+    async (_e, args: { job_id: number; round_type: RoundType }) => {
+      const db = getDb();
+      const jobs = new JobsRepo(db);
+      const resumes = new ResumesRepo(db);
+      const preps = new InterviewPrepsRepo(db);
+
+      const job = jobs.getById(args.job_id);
+      if (!job) throw new Error(`Job ${args.job_id} not found`);
+      if (!job.jd_text) throw new Error(`Job ${args.job_id} has no JD text; cannot generate prep`);
+
+      const resume = resumes.getLatestByUser(1);
+      if (!resume) throw new Error('No resume saved yet — add your base resume before generating prep');
+
+      const session = await createSession();
+      const pack = await prepForInterview(session, {
+        base_md: resume.base_md,
+        jd_text: job.jd_text,
+        job_title: job.title ?? '',
+        job_company: job.company ?? '',
+        round_type: args.round_type,
+      });
+
+      // We persist the structured PrepPack JSON (not rendered Markdown) so
+      // the UI can re-render sections independently and print to PDF on
+      // demand. See repositories/interview-preps.ts for the format comment.
+      const { fabrication, ...storablePack } = pack;
+      const id = preps.create({
+        job_id: args.job_id,
+        round_type: args.round_type,
+        pack_md: JSON.stringify(storablePack),
+      });
+
+      const row = preps.getById(id)!;
+      return { ...row, pack: storablePack, fabrication_flags: fabrication.flagged };
+    }
+  ));
+
+  ipcMain.handle('interviewPrep:listByJob', wrapHandler('interviewPrep:listByJob',
+    async (_e, args: { job_id: number }) => {
+      const db = getDb();
+      return new InterviewPrepsRepo(db).listByJob(args.job_id);
+    }
+  ));
+
+  ipcMain.handle('interviewPrep:get', wrapHandler('interviewPrep:get',
+    async (_e, args: { id: number }) => {
+      const db = getDb();
+      const row = new InterviewPrepsRepo(db).getById(args.id);
+      if (!row) return null;
+
+      // Re-run the fabrication guard at read time so stale flags reflect
+      // any edits to the user's base resume since the pack was generated.
+      const resumes = new ResumesRepo(db);
+      const jobs = new JobsRepo(db);
+      const resume = resumes.getLatestByUser(1);
+      const job = jobs.getById(row.job_id);
+
+      let pack: any = null;
+      try { pack = JSON.parse(row.pack_md); } catch { /* keep null */ }
+
+      let fabrication_flags: string[] = [];
+      if (resume && job?.jd_text && pack) {
+        const combined = [
+          ...(Array.isArray(pack.talking_points) ? pack.talking_points : []).map((t: any) =>
+            `${t?.topic ?? ''}. ${t?.evidence_from_resume ?? ''}`,
+          ),
+          ...(Array.isArray(pack.flashcards) ? pack.flashcards : []).map((f: any) =>
+            `${f?.concept ?? ''}: ${f?.note ?? ''}`,
+          ),
+        ].join('\n');
+        fabrication_flags = checkFabrication(resume.base_md, job.jd_text, combined).flagged;
+      }
+
+      return { ...row, pack, fabrication_flags, job: job ?? null };
+    }
   ));
 }

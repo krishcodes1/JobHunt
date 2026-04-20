@@ -53,6 +53,51 @@ interface JobHuntApi {
   apply: {
     onProgress: (cb: (ev: { job_id: number; stage: string; message: string } & Record<string, unknown>) => void) => () => void;
   };
+  interviewPrep: {
+    generate: (args: { job_id: number; round_type: RoundType }) => Promise<InterviewPrepDetail>;
+    listByJob: (job_id: number) => Promise<InterviewPrepRow[]>;
+    get: (id: number) => Promise<InterviewPrepDetail | null>;
+  };
+}
+
+export type RoundType = 'behavioral' | 'technical' | 'onsite';
+
+export interface PrepQuestion {
+  question: string;
+  category: 'behavioral' | 'technical';
+  why_relevant: string;
+}
+
+export interface PrepTalkingPoint {
+  topic: string;
+  evidence_from_resume: string;
+  question_ids: number[];
+}
+
+export interface PrepFlashcard {
+  concept: string;
+  note: string;
+}
+
+export interface PrepPack {
+  questions: PrepQuestion[];
+  talking_points: PrepTalkingPoint[];
+  questions_for_them: string[];
+  flashcards: PrepFlashcard[];
+}
+
+export interface InterviewPrepRow {
+  id: number;
+  job_id: number;
+  round_type: RoundType;
+  pack_md: string;
+  created_at: number;
+}
+
+export interface InterviewPrepDetail extends InterviewPrepRow {
+  pack: PrepPack | null;
+  fabrication_flags: string[];
+  job?: import('./types').Job | null;
 }
 
 declare global { interface Window { jobhunt: JobHuntApi; } }
