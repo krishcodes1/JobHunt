@@ -1,6 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { api } from '../ipc';
 import { ApplyProgress, ApplyStage } from './ApplyProgress';
+import { Icon } from './Icon';
 
 export function AddJobForm(props: {
   onApplied: (jobId: number) => void;
@@ -12,13 +13,23 @@ export function AddJobForm(props: {
   const [err, setErr] = useState<string | null>(null);
   const [stage, setStage] = useState<ApplyStage>('idle');
   const [progressMsg, setProgressMsg] = useState<string>('');
-  const currentJobId = useRef<number | null>(null);
 
-  // Subscribe to main-process apply progress events once on mount
+  // Subscribe to main-process apply progress events once on mount.
+  // The form is disabled while `busy`, so there's never more than one apply
+  // in flight from here — no need to filter by job_id.
   useEffect(() => {
     const off = api.apply.onProgress(ev => {
-      // Only reflect events for the job we initiated from this form
-      if (currentJobId.current !== null && ev.job_id !== currentJobId.current) return;
+      // Auth-handler stages (needs_login / needs_signup / needs_code /
+      // account_saved / authenticating) are owned by the App-level modal and
+      // toast — keep the inline stepper on the 3-stage extract→tailor→fill→ready
+      // happy path.
+      if (
+        ev.stage === 'needs_login' ||
+        ev.stage === 'needs_signup' ||
+        ev.stage === 'needs_code' ||
+        ev.stage === 'account_saved' ||
+        ev.stage === 'authenticating'
+      ) return;
       setStage(ev.stage as ApplyStage);
       setProgressMsg(ev.message);
     });
@@ -27,27 +38,12 @@ export function AddJobForm(props: {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    setBusy(true); setErr(null); setStage('queued'); setProgressMsg('Queued…'); currentJobId.current = null;
+    setBusy(true);
+    setErr(null);
+    setStage('queued');
+    setProgressMsg('Queued…');
     try {
-      // Kick off apply — we'll learn the job_id from the server's first progress
-      // event (emitted on job insert) and lock onto it.
-      const applyPromise = api.job.apply(url);
-
-      // Bridge: catch the first progress event so we can filter subsequent
-      // ones by that job_id. We also race a tiny fallback in case no event
-      // arrives (shouldn't happen).
-      const firstId = await new Promise<number>((resolve) => {
-        const off = api.apply.onProgress(ev => {
-          currentJobId.current = ev.job_id;
-          off?.();
-          resolve(ev.job_id);
-        });
-        // Safety: if the Promise resolves before any event fires, don't hang
-        applyPromise.then(r => { if (currentJobId.current === null) { currentJobId.current = r.job_id; off?.(); resolve(r.job_id); } }).catch(() => resolve(-1));
-      });
-      void firstId;
-
-      const res = await applyPromise;
+      const res = await api.job.apply(url);
       setUrl('');
       props.onApplied(res.job_id);
     } catch (e: any) {
@@ -55,7 +51,6 @@ export function AddJobForm(props: {
       setStage('failed');
     } finally {
       setBusy(false);
-      currentJobId.current = null;
       // Keep the progress box visible briefly after completion to show "ready"
       setTimeout(() => setStage('idle'), 1200);
     }
@@ -96,7 +91,19 @@ export function AddJobForm(props: {
         </p>
       )}
 
-      {err && <div className="jh-form-error" role="alert">{err}</div>}
+      {err && (
+        <div className="jh-form-error" role="alert">
+          <span className="jh-banner__body">{err}</span>
+          <button
+            type="button"
+            className="jh-banner__dismiss"
+            aria-label="Dismiss error"
+            onClick={() => setErr(null)}
+          >
+            <Icon.Close size={14} />
+          </button>
+        </div>
+      )}
     </>
   );
 }
