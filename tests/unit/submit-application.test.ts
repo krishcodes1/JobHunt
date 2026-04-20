@@ -44,8 +44,32 @@ function makeFakePage(scripts: ScriptedPageState[]) {
     fills: [] as Array<{ selector: string; value: string }>,
     selects: [] as Array<{ selector: string; value: string }>,
     screenshots: 0,
+    /** Every `page.locator(sel).first().click()` pushes here, in order. */
+    locatorClicks: [] as string[],
+    /** Every `page.check(sel)` pushes here. */
+    checks: [] as string[],
+    /** Most recent [role="option"] labels returned from $$eval. */
+    optionLabels: [] as string[],
+    /** Every keyboard.press call. */
+    keys: [] as string[],
   };
   const currentScript = () => scripts[Math.min(idx, scripts.length - 1)];
+
+  // Chainable locator that records click targets + filter chains for assertions.
+  const makeLocator = (sel: string, filterTexts: string[] = []) => ({
+    first: () => makeLocator(sel, filterTexts),
+    filter: (o: any) => {
+      const has = o?.hasText;
+      const label = typeof has === 'string' ? has : (has?.source ?? String(has ?? ''));
+      return makeLocator(sel, [...filterTexts, label]);
+    },
+    count: async () => 1,
+    getAttribute: async (_name: string) => 'false',
+    click: async (_o?: any) => {
+      state.locatorClicks.push(filterTexts.length > 0 ? `${sel}::${filterTexts.join('|')}` : sel);
+    },
+    elementHandle: async () => (currentScript().selectorWorks ? { id: 'x' } : null),
+  });
 
   const page: any = {
     url: () => currentScript().urlAfter,
@@ -53,6 +77,7 @@ function makeFakePage(scripts: ScriptedPageState[]) {
     content: async () => '',
     close: async () => { state.closed = true; },
     fill: async (selector: string, value: string) => { state.fills.push({ selector, value }); },
+    check: async (selector: string) => { state.checks.push(selector); },
     selectOption: async (selector: string, opt: any) => {
       const value = typeof opt === 'string' ? opt : (opt?.label ?? opt?.value ?? '');
       state.selects.push({ selector, value });
@@ -63,15 +88,16 @@ function makeFakePage(scripts: ScriptedPageState[]) {
     },
     waitForNavigation: (_o?: any) => Promise.resolve(null),
     waitForLoadState: async (_o: any) => undefined,
+    waitForSelector: async (_sel: string, _o?: any) => ({ /* handle */ }),
     screenshot: async (_o: any) => {
       state.screenshots += 1;
       return Buffer.from([]);
     },
-    locator: (_sel: string) => ({
-      first: () => ({
-        elementHandle: async () => (currentScript().selectorWorks ? { id: 'x' } : null),
-      }),
-    }),
+    keyboard: {
+      press: async (k: string) => { state.keys.push(k); },
+    },
+    locator: (sel: string) => makeLocator(sel),
+    $$eval: async (_sel: string, _fn: any) => state.optionLabels,
     evaluate: async (fn: any, _arg?: any) => {
       // Disambiguate the three callers by inspecting the function source.
       const src = typeof fn === 'function' ? fn.toString() : '';
@@ -243,5 +269,114 @@ describe('submitApplication — validation recovery loop', () => {
   it('retrySubmit throws a helpful error when the pending page is missing', async () => {
     const { db, application_id } = makeDb();
     await expect(retrySubmit({ db, application_id, fills: [], session: undefined })).rejects.toThrow(/kept-alive page/i);
+  });
+});
+
+describe('retrySubmit — combobox + radio dispatch', () => {
+  beforeEach(async () => {
+    await closeAllPending();
+    _resetValidationRetries();
+  });
+
+  it('combobox fill: clicks the opener, then clicks the matching option', async () => {
+    const { db, application_id, job_id } = makeDb();
+    const { page, state } = makeFakePage([
+      // Pre-click state (never actually read because retrySubmit doesn't
+      // extract-errors before its click — but kept for API shape).
+      { urlAfter: 'https://example.com/apply', title: 'Apply',
+        validationErrors: [], bodyText: '', selectorWorks: true },
+      // After click → confirmation URL.
+      { urlAfter: 'https://example.com/jobs/1/confirmation', title: 'Thanks',
+        validationErrors: [], bodyText: 'Thanks!', selectorWorks: true },
+    ]);
+    registerPending(application_id, { page, submitSelector: '#submit' });
+    const session = { run: async () => { throw new Error('agent should not be called'); } } as any;
+
+    const field = {
+      label: 'Will you require sponsorship?',
+      selector: '[name="sponsor_needed"]',
+      errorMessage: 'Please select an option',
+      type: 'combobox' as const,
+      options: ['Yes', 'No'],
+      comboboxOpener: '#react-select-2-input',
+    };
+    const res = await retrySubmit({
+      db,
+      application_id,
+      fills: [{ selector: '[name="sponsor_needed"]', value: 'No', field }],
+      session,
+    });
+
+    expect(res.status).toBe('success');
+    // The first locator click is the opener (#react-select-2-input).
+    expect(state.locatorClicks[0]).toBe('#react-select-2-input');
+    // Subsequent locator click targets the `[role="option"]` filtered by the
+    // chosen value. Multiple filter attempts are recorded (exact, substring,
+    // case-insensitive) — the first that found a match wins and only one
+    // actual click follows the opener. Verify by presence of "No" in the
+    // filter chain of the second recorded click.
+    expect(state.locatorClicks.length).toBeGreaterThanOrEqual(2);
+    expect(state.locatorClicks.slice(1).some(c => c.includes('No'))).toBe(true);
+    const job = new JobsRepo(db).getById(job_id);
+    expect(job?.status).toBe('submitted');
+  });
+
+  it('radio fill: checks the specific per-option selector matching the chosen label', async () => {
+    const { db, application_id, job_id } = makeDb();
+    const { page, state } = makeFakePage([
+      { urlAfter: 'https://example.com/apply', title: 'Apply',
+        validationErrors: [], bodyText: '', selectorWorks: true },
+      { urlAfter: 'https://example.com/jobs/1/confirmation', title: 'Thanks',
+        validationErrors: [], bodyText: 'Thanks!', selectorWorks: true },
+    ]);
+    registerPending(application_id, { page, submitSelector: '#submit' });
+    const session = { run: async () => { throw new Error('agent should not be called'); } } as any;
+
+    const field = {
+      label: 'Legally authorized to work?',
+      selector: '[name="work_auth"]',
+      errorMessage: 'This field is required',
+      type: 'radio' as const,
+      options: ['Yes', 'No'],
+      optionSelectors: [
+        'input[type="radio"][name="work_auth"][value="yes"]',
+        'input[type="radio"][name="work_auth"][value="no"]',
+      ],
+    };
+    const res = await retrySubmit({
+      db,
+      application_id,
+      fills: [{ selector: '[name="work_auth"]', value: 'Yes', field }],
+      session,
+    });
+    expect(res.status).toBe('success');
+    // applyFills → fillRadio → page.check(optionSelectors[0]) because "Yes" is index 0.
+    expect(state.checks).toContain('input[type="radio"][name="work_auth"][value="yes"]');
+    // And it did NOT check the other radio.
+    expect(state.checks).not.toContain('input[type="radio"][name="work_auth"][value="no"]');
+    const job = new JobsRepo(db).getById(job_id);
+    expect(job?.status).toBe('submitted');
+  });
+
+  it('legacy text fill (no `field`) still uses page.fill', async () => {
+    const { db, application_id } = makeDb();
+    const { page, state } = makeFakePage([
+      { urlAfter: 'https://example.com/apply', title: 'Apply',
+        validationErrors: [], bodyText: '', selectorWorks: true },
+      { urlAfter: 'https://example.com/jobs/1/confirmation', title: 'Thanks',
+        validationErrors: [], bodyText: 'Thanks!', selectorWorks: true },
+    ]);
+    registerPending(application_id, { page, submitSelector: '#submit' });
+    const session = { run: async () => { throw new Error('agent should not be called'); } } as any;
+
+    await retrySubmit({
+      db,
+      application_id,
+      fills: [{ selector: '#email', value: 'kris@example.com' }],
+      session,
+    });
+    expect(state.fills).toContainEqual({ selector: '#email', value: 'kris@example.com' });
+    expect(state.checks).toEqual([]);
+    expect(state.locatorClicks).toEqual([]);
   });
 });

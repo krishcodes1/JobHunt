@@ -1,0 +1,47 @@
+<!doctype html>
+<html>
+<head><title>Apply — Greenhouse react-select (validation errors)</title></head>
+<body>
+<form id="apply">
+  <!-- Native input, filled — no error. -->
+  <label class="field" for="first_name">
+    First name
+    <input id="first_name" name="first_name" type="text" value="Kris">
+  </label>
+
+  <!--
+    React-select / combobox pattern. Greenhouse wraps the whole widget in a
+    `.select__container` div with `--has-value` modifier; on error the wrapper
+    gets a `--is-invalid` class. The clickable element is a `div[role="combobox"]`.
+    The hidden <input type="hidden" name="…"> is what actually posts.
+
+    To test both the class-based detector and the pre-rendered listbox
+    snapshot, we render the listbox in-DOM. Real Greenhouse only renders
+    options when the menu is open.
+  -->
+  <div class="field select__container select__container--has-value select__container--is-invalid">
+    <label id="sponsor_needed_label">Will you now or in the future require sponsorship?</label>
+    <div
+      role="combobox"
+      id="react-select-2-input"
+      aria-haspopup="listbox"
+      aria-expanded="true"
+      aria-controls="react-select-2-listbox"
+      aria-labelledby="sponsor_needed_label"
+      aria-invalid="true"
+    >
+      <div class="select__value-container"></div>
+      <div class="select__indicators">v</div>
+    </div>
+    <input aria-hidden="true" type="hidden" name="sponsor_needed" value="" />
+    <div id="react-select-2-listbox" role="listbox">
+      <div role="option">Yes</div>
+      <div role="option">No</div>
+    </div>
+    <div class="field__error">Please select an option</div>
+  </div>
+
+  <button type="submit" id="submit-btn">Submit application</button>
+</form>
+</body>
+</html>

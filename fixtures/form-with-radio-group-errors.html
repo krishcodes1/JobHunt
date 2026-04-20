@@ -1,0 +1,22 @@
+<!doctype html>
+<html>
+<head><title>Apply — radio group (validation errors)</title></head>
+<body>
+<form id="apply">
+  <label class="field" for="first_name">
+    First name
+    <input id="first_name" name="first_name" type="text" value="Kris">
+  </label>
+
+  <!-- Radio group with <fieldset><legend> and an error wrapper. -->
+  <fieldset class="field field--error">
+    <legend>Are you legally authorized to work in the US?</legend>
+    <label><input type="radio" name="work_auth" value="yes" aria-invalid="true"> Yes</label>
+    <label><input type="radio" name="work_auth" value="no" aria-invalid="true"> No</label>
+    <div class="field__error">This field is required</div>
+  </fieldset>
+
+  <button type="submit">Submit</button>
+</form>
+</body>
+</html>

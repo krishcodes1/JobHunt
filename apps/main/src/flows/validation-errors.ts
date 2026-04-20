@@ -184,6 +184,10 @@ export async function extractValidationErrors(page: Page): Promise<ValidationErr
        */
       function addField(input: HTMLElement, errorText: string): void {
         if (seen.has(input)) return;
+        // Hidden <input>s back combobox widgets — they should NEVER be
+        // emitted as standalone fields. The combobox passes handle them.
+        const t = (input.getAttribute('type') || '').toLowerCase();
+        if (t === 'hidden') return;
         const sel = selectorFor(input);
         if (!sel) return; // Can't target without id/name.
         if (!isVisible(input)) return;
@@ -719,6 +723,10 @@ export function extractValidationErrorsFromHtml(html: string): ValidationErrorFi
 
   function addField(input: Element, errorText: string): void {
     if (seen.has(input)) return;
+    // Hidden <input>s back combobox widgets — we should NOT emit them as
+    // standalone fields. The combobox-aware passes already handle them.
+    const t = (input.getAttribute('type') || '').toLowerCase();
+    if (t === 'hidden') return;
     const sel = selectorFor(input);
     if (!sel) return;
     seen.add(input);
@@ -945,6 +953,33 @@ export function extractValidationErrorsFromHtml(html: string): ValidationErrorFi
     return null;
   }
 
+  /**
+   * Walk up to a few ancestor levels looking for a class-marked wrapper that
+   * scopes this field. Inside that wrapper, return the first `.field__error`
+   * (or similar) node's text. Stops at the first class-matched wrapper to
+   * avoid leaking messages from sibling fields. Falls back to a sibling scan.
+   */
+  function findNearbyErrorMessage(input: Element): string | null {
+    let p: Element | null = input.parentElement;
+    for (let hops = 0; p && hops < 5; hops++, p = p.parentElement) {
+      const pcls = p.getAttribute('class') || '';
+      // Only consider ancestors whose own class hints "field wrapper".
+      if (!classRegex.test(pcls) && !/field|select__container/i.test(pcls)) continue;
+      const errNode = p.querySelector(
+        '.field__error, .input--error, .error, [class*="error"], [class*="invalid"]'
+      );
+      if (errNode) {
+        const txt = (errNode.textContent || '').replace(/\s+/g, ' ').trim();
+        if (txt && txt.length < 200 && errNode !== input && !errNode.contains(input)) {
+          return txt;
+        }
+      }
+      // Found a wrapper, but no error node inside → don't keep climbing.
+      break;
+    }
+    return findSiblingErrorMessage(input);
+  }
+
   function findSiblingErrorMessage(input: Element): string | null {
     // Scan siblings + cousins for a short error string.
     const scan = (el: Element | null): string | null => {
@@ -1012,15 +1047,19 @@ export function extractValidationErrorsFromHtml(html: string): ValidationErrorFi
     'input[aria-invalid="true"], textarea[aria-invalid="true"], select[aria-invalid="true"], [role="combobox"][aria-invalid="true"], [aria-haspopup="listbox"][aria-invalid="true"]'
   )) as Element[];
   for (const input of ariaInvalid) {
+    // Look for a wrapper error node so the message isn't always a generic
+    // fallback — mirrors the live extractor's `findErrorNearby`.
+    const nearby = findNearbyErrorMessage(input);
+    const msg = nearby || 'This field is required';
     if ((input.getAttribute('type') || '').toLowerCase() === 'radio') {
-      addRadioGroup(input, 'This field is required');
+      addRadioGroup(input, msg);
       continue;
     }
     if (isCombobox(input)) {
-      addCombobox(input, 'This field is required');
+      addCombobox(input, msg);
       continue;
     }
-    addField(input, 'This field is required');
+    addField(input, msg);
   }
 
   // Pass 2: class-based markers.
