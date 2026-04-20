@@ -1001,35 +1001,48 @@ code { font-family: var(--jh-font-mono); font-size: 0.92em; }
 
 .jh-modal__backdrop {
   position: fixed; inset: 0;
-  background: rgba(28, 25, 23, 0.35);
+  background: rgba(28, 25, 23, 0.38);
   display: flex; align-items: center; justify-content: center;
   z-index: 100;
-  animation: jh-fade-in 150ms var(--jh-ease);
+  padding: var(--jh-s-4);
+  animation: jh-backdrop-in 200ms var(--jh-ease);
+}
+@keyframes jh-backdrop-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
 }
 .jh-modal {
   background: var(--jh-surface);
   border: 1px solid var(--jh-border);
-  border-radius: var(--jh-r-lg);
-  box-shadow: var(--jh-shadow-md);
-  padding: var(--jh-s-6);
-  width: 100%; max-width: 440px;
-  animation: jh-pop-in 180ms var(--jh-ease);
+  border-radius: var(--jh-r-xl);
+  box-shadow: var(--jh-shadow-lg);
+  padding: var(--jh-s-6) var(--jh-s-8) var(--jh-s-6);
+  width: 100%; max-width: 500px;
+  animation: jh-pop-in 220ms var(--jh-ease) 40ms both;
 }
 @keyframes jh-pop-in {
-  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
   to   { opacity: 1; transform: none; }
 }
 .jh-modal__title {
-  font-size: 18px; font-weight: 600; letter-spacing: -0.01em;
-  margin-bottom: var(--jh-s-1);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+  margin-bottom: var(--jh-s-2);
 }
 .jh-modal__subtitle {
-  font-size: 13px; color: var(--jh-text-muted); line-height: 1.55;
-  margin: 0 0 var(--jh-s-5);
+  font-size: 13.5px;
+  color: var(--jh-text-muted);
+  line-height: 1.6;
+  margin: 0 0 var(--jh-s-6);
 }
+.jh-modal .jh-field { margin-bottom: var(--jh-s-4); }
 .jh-modal__footer {
   display: flex; justify-content: flex-end; gap: var(--jh-s-2);
-  margin-top: var(--jh-s-5);
+  margin-top: var(--jh-s-6);
+  padding-top: var(--jh-s-4);
+  border-top: 1px solid var(--jh-border);
 }
 /* Push Cancel to the left so the primary action sits in the expected spot */
 .jh-modal__cancel { margin-right: auto; }
@@ -1042,6 +1055,13 @@ code { font-family: var(--jh-font-mono); font-size: 0.92em; }
 .jh-btn--sm {
   padding: 6px 12px;
   font-size: 13px;
+}
+.jh-btn--icon {
+  padding: 6px 9px;
+  color: var(--jh-text-muted);
+}
+.jh-btn--icon:hover:not(:disabled) {
+  color: var(--jh-text);
 }
 
 .jh-checkbox {

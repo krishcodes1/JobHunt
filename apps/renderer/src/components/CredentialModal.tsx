@@ -157,10 +157,12 @@ export function CredentialModal({ mode, context, onClose }: Props) {
                   />
                   <button
                     type="button"
-                    className="jh-btn jh-btn--ghost jh-btn--sm"
+                    className="jh-btn jh-btn--ghost jh-btn--sm jh-btn--icon"
                     onClick={() => setShowPassword(s => !s)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    title={showPassword ? 'Hide password' : 'Show password'}
                   >
-                    {showPassword ? 'Hide' : 'Show'}
+                    {showPassword ? <Icon.EyeOff size={16} /> : <Icon.Eye size={16} />}
                   </button>
                 </div>
               </label>

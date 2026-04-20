@@ -68,4 +68,24 @@ export const Icon = {
       <line x1="6"  y1="6" x2="18" y2="18" />
     </svg>
   ),
+  Eye: ({ size = 16, className }: Props) => (
+    <svg {...base(size, className)}>
+      <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  ),
+  EyeOff: ({ size = 16, className }: Props) => (
+    <svg {...base(size, className)}>
+      <path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-7 0-11-7-11-7a19.77 19.77 0 0 1 5.06-5.94" />
+      <path d="M9.9 4.24A10.5 10.5 0 0 1 12 4c7 0 11 7 11 7a19.77 19.77 0 0 1-3.17 4" />
+      <path d="M14.12 14.12a3 3 0 0 1-4.24-4.24" />
+      <line x1="1" y1="1" x2="23" y2="23" />
+    </svg>
+  ),
+  ArrowUpRight: ({ size = 14, className }: Props) => (
+    <svg {...base(size, className)}>
+      <line x1="7" y1="17" x2="17" y2="7" />
+      <polyline points="7 7 17 7 17 17" />
+    </svg>
+  ),
 };
