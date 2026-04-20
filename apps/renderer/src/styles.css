@@ -692,3 +692,75 @@ code { font-family: var(--jh-font-mono); font-size: 0.92em; }
 }
 
 .jh-manual-fill { margin-top: var(--jh-s-4); }
+
+/* =========================================================================
+   Apply progress indicator
+   ========================================================================= */
+
+.jh-apply-progress {
+  margin: var(--jh-s-3) 0 var(--jh-s-6);
+  padding: var(--jh-s-4) var(--jh-s-5);
+  background: linear-gradient(180deg, var(--jh-accent-soft) 0%, rgba(238, 242, 255, 0.4) 100%);
+  border: 1px solid var(--jh-accent-border);
+  border-radius: var(--jh-r-lg);
+  animation: jh-fade-in 200ms var(--jh-ease);
+}
+.jh-apply-progress__header {
+  display: flex; align-items: center; gap: var(--jh-s-2);
+  color: var(--jh-accent-text);
+  font-size: 14px; font-weight: 500;
+  margin-bottom: var(--jh-s-3);
+}
+.jh-apply-progress__message {
+  color: var(--jh-text);
+}
+.jh-apply-progress__steps {
+  margin: 0; padding: 0; list-style: none;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.jh-apply-progress__step {
+  display: flex; align-items: center; gap: var(--jh-s-2);
+  font-size: 13px;
+  color: var(--jh-text-subtle);
+  transition: color var(--jh-t-med) var(--jh-ease);
+}
+.jh-apply-progress__step--active {
+  color: var(--jh-accent-text);
+  font-weight: 500;
+}
+.jh-apply-progress__step--done {
+  color: var(--jh-success-text);
+}
+.jh-apply-progress__bullet {
+  display: inline-flex;
+  width: 18px; height: 18px;
+  align-items: center; justify-content: center;
+}
+
+/* Spinner */
+.jh-spin { animation: jh-spin 900ms linear infinite; transform-origin: 50% 50%; }
+@keyframes jh-spin { to { transform: rotate(360deg); } }
+
+/* Entrance for job cards */
+.jh-job-list > .jh-job-card {
+  animation: jh-enter 260ms var(--jh-ease) both;
+}
+@keyframes jh-enter {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* Subtle pill scale on re-render (when status changes) */
+.jh-pill { transition: background var(--jh-t-med) var(--jh-ease), color var(--jh-t-med) var(--jh-ease); }
+
+/* Empty-state polish — slight breathing room on the doc icon */
+.jh-empty__icon { animation: jh-float 4s ease-in-out infinite; }
+@keyframes jh-float {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-2px); }
+}
+
+/* Refined focus — subtle ring pulse on CTA */
+.jh-btn--primary:not(:disabled):focus-visible {
+  box-shadow: 0 0 0 3px var(--jh-accent-soft);
+}

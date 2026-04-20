@@ -64,6 +64,21 @@ export function Profile() {
       )}
 
       <section className="jh-section">
+        <div className="jh-section__title">Your info</div>
+        <p className="jh-section__hint">Appears on every application as your name and contact email.</p>
+        <div className="jh-field-grid">
+          <label className="jh-field">
+            <span className="jh-field__label">Full name</span>
+            <input className="jh-input" placeholder="Kris Shroff" disabled={loading} {...bind('name')} />
+          </label>
+          <label className="jh-field">
+            <span className="jh-field__label">Email</span>
+            <input className="jh-input" type="email" placeholder="you@example.com" disabled={loading} {...bind('email')} />
+          </label>
+        </div>
+      </section>
+
+      <section className="jh-section">
         <div className="jh-section__title">Contact</div>
         <p className="jh-section__hint">Used on every application.</p>
         <div className="jh-field-grid">
@@ -139,6 +154,83 @@ export function Profile() {
               <option value="no">No</option>
               <option value="remote_only">Remote only</option>
             </select>
+          </label>
+        </div>
+      </section>
+
+      <section className="jh-section">
+        <div className="jh-section__title">Standard questions</div>
+        <p className="jh-section__hint">
+          Pre-answered questions that appear on almost every application. JobHunt fills these
+          automatically based on your answers here. Leave any blank and the form will flag them
+          for you to answer manually.
+        </p>
+        <div className="jh-field-grid">
+          <label className="jh-field">
+            <span className="jh-field__label">Are you 18 or older?</span>
+            <select className="jh-input" disabled={loading} {...bind('over_18')}>
+              <option value="">Select…</option>
+              <option value="yes">Yes</option>
+              <option value="no">No</option>
+            </select>
+          </label>
+          <label className="jh-field">
+            <span className="jh-field__label">Highest level of education</span>
+            <select className="jh-input" disabled={loading} {...bind('highest_education')}>
+              <option value="">Select…</option>
+              <option value="high_school">High school</option>
+              <option value="associates">Associate's degree</option>
+              <option value="bachelors">Bachelor's degree</option>
+              <option value="masters">Master's degree</option>
+              <option value="phd">Doctorate / PhD</option>
+            </select>
+          </label>
+        </div>
+
+        <div className="jh-field-grid">
+          <label className="jh-field">
+            <span className="jh-field__label">Convicted of a felony?</span>
+            <select className="jh-input" disabled={loading} {...bind('felony_conviction')}>
+              <option value="">Select…</option>
+              <option value="no">No</option>
+              <option value="yes">Yes</option>
+              <option value="decline">Prefer not to answer</option>
+            </select>
+          </label>
+          <label className="jh-field">
+            <span className="jh-field__label">Consent to background check?</span>
+            <select className="jh-input" disabled={loading} {...bind('background_check_consent')}>
+              <option value="">Select…</option>
+              <option value="yes">Yes</option>
+              <option value="no">No</option>
+            </select>
+          </label>
+        </div>
+
+        <div className="jh-field-grid">
+          <label className="jh-field">
+            <span className="jh-field__label">Consent to drug test?</span>
+            <select className="jh-input" disabled={loading} {...bind('drug_test_consent')}>
+              <option value="">Select…</option>
+              <option value="yes">Yes</option>
+              <option value="no">No</option>
+              <option value="decline">Prefer not to answer</option>
+            </select>
+          </label>
+          <label className="jh-field">
+            <span className="jh-field__label">Years of experience</span>
+            <input className="jh-input" placeholder="e.g. 0, 1-2, 5+" disabled={loading} {...bind('years_experience')} />
+          </label>
+        </div>
+
+        <div className="jh-field-grid">
+          <label className="jh-field">
+            <span className="jh-field__label">Desired salary</span>
+            <input className="jh-input" placeholder='e.g. "$80,000" or "Open to discussion"' disabled={loading} {...bind('desired_salary')} />
+          </label>
+          <label className="jh-field">
+            <span className="jh-field__label">How did you hear about us?</span>
+            <input className="jh-input" placeholder="e.g. LinkedIn, Handshake, referral" disabled={loading} {...bind('how_heard')} />
           </label>
         </div>
       </section>
