@@ -53,6 +53,48 @@ interface JobHuntApi {
   apply: {
     onProgress: (cb: (ev: { job_id: number; stage: string; message: string } & Record<string, unknown>) => void) => () => void;
   };
+  research: {
+    forCompany: (company_name: string, bypass_cache?: boolean) => Promise<CompanyResearch>;
+  };
+}
+
+export interface CompanyResearch {
+  slug: string;
+  company_name: string;
+  salary: CachedPayload<SalarySignal> | null;
+  tech:   CachedPayload<TechSignal> | null;
+  news:   CachedPayload<NewsSignal> | null;
+  summary: CachedPayload<{ tagline: string }> | null;
+}
+
+export type CachedPayload<T> =
+  | { ok: true;  data: T;        source_url: string; }
+  | { ok: false; error: string;  source_url?: string; };
+
+export interface SalarySignal {
+  median?: number;
+  range?: [number, number];
+  currency: string;
+  summary: string;
+  sourceUrl: string;
+}
+
+export interface TechSignal {
+  languages: string[];
+  frameworks: string[];
+  sourceUrl: string;
+}
+
+export interface NewsItem {
+  title: string;
+  url: string;
+  points: number;
+  date: string;
+}
+
+export interface NewsSignal {
+  items: NewsItem[];
+  sourceUrl: string;
 }
 
 declare global { interface Window { jobhunt: JobHuntApi; } }

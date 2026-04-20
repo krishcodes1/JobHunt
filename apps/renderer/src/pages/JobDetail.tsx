@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { api } from '../ipc';
 import { Icon } from '../components/Icon';
 import { ReviewPanel } from '../components/ReviewPanel';
+import { CompanyResearch } from '../components/CompanyResearch';
 
 type LoadState = 'loading' | 'ready' | 'empty' | 'error';
 
@@ -136,6 +137,8 @@ export function JobDetail(props: { jobId: number; onBack: () => void }) {
           <Icon.ExternalLink /> Open PDF
         </button>
       </div>
+
+      <CompanyResearch companyName={job?.company ?? null} />
 
       <section className="jh-section">
         <div className="jh-section__title">Tailored resume</div>

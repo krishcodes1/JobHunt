@@ -10,6 +10,7 @@ import { checkFabrication } from './agent/tools/fabrication-guard';
 import { submitApplication } from './flows/submit-application';
 import { deliver, cancel } from './flows/pause-registry';
 import { importFromFile } from './resume/import';
+import { companyResearch } from './research/composite';
 
 function wrapHandler<T extends unknown[], R>(name: string, fn: (...args: T) => Promise<R>) {
   return async (...args: T): Promise<R> => {
@@ -108,5 +109,12 @@ export function registerIpcHandlers(): void {
   ipcMain.handle('applyContinue:cancel', wrapHandler('applyContinue:cancel',
     async (_e, args: { application_id: number; kind: 'login' | 'signup' | 'code' }) =>
       cancel(args.application_id, args.kind, 'User canceled')
+  ));
+
+  ipcMain.handle('research:forCompany', wrapHandler('research:forCompany',
+    async (_e, args: { company_name: string; bypass_cache?: boolean }) => {
+      const db = getDb();
+      return companyResearch(args.company_name, { db, bypassCache: args.bypass_cache });
+    }
   ));
 }

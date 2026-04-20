@@ -38,6 +38,10 @@ const api = {
       return () => { ipcRenderer.removeListener('apply:progress', handler); };
     },
   },
+  research: {
+    forCompany: (company_name: string, bypass_cache?: boolean) =>
+      ipcRenderer.invoke('research:forCompany', { company_name, bypass_cache }),
+  },
 };
 
 contextBridge.exposeInMainWorld('jobhunt', api);
