@@ -21,6 +21,15 @@ export interface NewJob {
   source: JobSource;
 }
 
+export interface NewJobWithDetails {
+  user_id: number;
+  url: string;
+  source: JobSource;
+  title: string | null;
+  company: string | null;
+  jd_text: string | null;
+}
+
 export class JobsRepo {
   constructor(private db: Database) {}
 
@@ -28,6 +37,20 @@ export class JobsRepo {
     const info = this.db
       .prepare(`INSERT INTO jobs (user_id, url, source) VALUES (?, ?, ?)`)
       .run(job.user_id, job.url, job.source);
+    return Number(info.lastInsertRowid);
+  }
+
+  /**
+   * Insert a job whose title/company/jd_text are known upfront (e.g. from an ATS list call).
+   * Initial status is 'queued' — identical to paste/extension until the user clicks Apply.
+   */
+  insertFull(job: NewJobWithDetails): number {
+    const info = this.db
+      .prepare(
+        `INSERT INTO jobs (user_id, url, source, title, company, jd_text)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      )
+      .run(job.user_id, job.url, job.source, job.title, job.company, job.jd_text);
     return Number(info.lastInsertRowid);
   }
 
