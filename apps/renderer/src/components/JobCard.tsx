@@ -16,6 +16,8 @@ function statusToPill(status: string): { variant: 'neutral' | 'accent' | 'succes
 export function JobCard(props: { job: Job; onOpen: (id: number) => void }) {
   const j = props.job;
   const pill = statusToPill(j.status);
+  const extracting = !j.title;
+
   return (
     <button
       type="button"
@@ -24,10 +26,21 @@ export function JobCard(props: { job: Job; onOpen: (id: number) => void }) {
       aria-label={`Open ${j.title ?? 'untitled job'} at ${j.company ?? 'unknown company'}`}
     >
       <div className="jh-job-card__row">
-        <div className="jh-job-card__title">{j.title ?? 'Extracting…'}</div>
+        {extracting ? (
+          <div
+            className="jh-skeleton jh-job-card__title-skeleton"
+            aria-label="Extracting job title"
+          />
+        ) : (
+          <div className="jh-job-card__title">{j.title}</div>
+        )}
         <span className={`jh-pill jh-pill--${pill.variant}`}>{pill.label}</span>
       </div>
-      <p className="jh-job-card__company">{j.company ?? 'Unknown company'}</p>
+      {extracting && !j.company ? (
+        <div className="jh-skeleton jh-job-card__company-skeleton" aria-hidden="true" />
+      ) : (
+        <p className="jh-job-card__company">{j.company ?? 'Unknown company'}</p>
+      )}
       <div className="jh-job-card__url" title={j.url}>{j.url}</div>
     </button>
   );
