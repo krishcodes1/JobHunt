@@ -59,21 +59,35 @@ export function Profile() {
       {error && (
         <div className="jh-banner jh-banner--error" role="alert">
           <span className="jh-banner__icon"><Icon.Warning /></span>
-          <span>{error}</span>
+          <span className="jh-banner__body">{error}</span>
+          <button
+            type="button"
+            className="jh-banner__dismiss"
+            aria-label="Dismiss error"
+            onClick={() => setError(null)}
+          >
+            <Icon.Close size={14} />
+          </button>
         </div>
       )}
 
       <section className="jh-section">
         <div className="jh-section__title">Your info</div>
-        <p className="jh-section__hint">Appears on every application as your name and contact email.</p>
+        <p className="jh-section__hint">
+          Required for auto-apply. Appears on every application as your name and contact email.
+        </p>
         <div className="jh-field-grid">
           <label className="jh-field">
-            <span className="jh-field__label">Full name</span>
-            <input className="jh-input" placeholder="Kris Shroff" disabled={loading} {...bind('name')} />
+            <span className="jh-field__label">
+              Full name <span className="jh-required" aria-hidden="true">*</span>
+            </span>
+            <input className="jh-input" placeholder={loading ? 'Loading…' : 'Kris Shroff'} disabled={loading} {...bind('name')} />
           </label>
           <label className="jh-field">
-            <span className="jh-field__label">Email</span>
-            <input className="jh-input" type="email" placeholder="you@example.com" disabled={loading} {...bind('email')} />
+            <span className="jh-field__label">
+              Email <span className="jh-required" aria-hidden="true">*</span>
+            </span>
+            <input className="jh-input" type="email" placeholder={loading ? 'Loading…' : 'you@example.com'} disabled={loading} {...bind('email')} />
           </label>
         </div>
       </section>
