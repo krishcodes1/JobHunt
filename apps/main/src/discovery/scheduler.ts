@@ -146,12 +146,14 @@ export async function runSearch(
 
   // Simple semaphore: start up to `concurrency` workers that pull from the queue.
   const work = [...runnable];
+  const searchId = search.id;
+  const searchFilters = search.filters;
   async function worker(): Promise<void> {
     while (work.length > 0) {
       const target = work.shift();
       if (!target) return;
       lastFetched.set(cooldownKey(target.ats, target.slug), nowSec);
-      const res = await runCompany(db, search.id, opts.user_id, target, adapters[target.ats], search.filters, nowSec);
+      const res = await runCompany(db, searchId, opts.user_id, target, adapters[target.ats], searchFilters, nowSec);
       totalFetched += res.fetched;
       totalMatched += res.matched;
       totalNew += res.newMatches;

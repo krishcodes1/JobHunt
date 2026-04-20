@@ -1,3 +1,43 @@
+export type Ats = 'greenhouse' | 'lever' | 'ashby';
+
+export interface TargetCompany {
+  ats: Ats;
+  slug: string;
+}
+
+export interface SearchFilters {
+  include_keywords: string[];
+  exclude_keywords: string[];
+  location_regex: string;
+  remote_ok: boolean;
+  companies: TargetCompany[];
+  posted_within_days: number | null;
+}
+
+export interface Search {
+  id: number;
+  user_id: number;
+  name: string;
+  filters: SearchFilters;
+  created_at: number;
+  last_run_at: number | null;
+}
+
+export interface SearchWithCounts extends Search {
+  match_count: number;
+  new_since_last_run: number;
+}
+
+export interface SearchRunSummary {
+  new_matches: number;
+  total_fetched: number;
+  total_matched: number;
+  failures: Array<{ ats: Ats; company: string; reason: string }>;
+  new_match_rows: number;
+  started_at: number;
+  search: Search | null;
+}
+
 export interface UserProfile {
   id: number;
   name: string;
@@ -52,6 +92,13 @@ interface JobHuntApi {
   };
   apply: {
     onProgress: (cb: (ev: { job_id: number; stage: string; message: string } & Record<string, unknown>) => void) => () => void;
+  };
+  search: {
+    list: () => Promise<SearchWithCounts[]>;
+    create: (args: { name: string; filters: Partial<SearchFilters> }) => Promise<Search>;
+    update: (args: { id: number; name?: string; filters?: Partial<SearchFilters> }) => Promise<Search>;
+    delete: (id: number) => Promise<{ ok: true }>;
+    run: (id: number) => Promise<SearchRunSummary>;
   };
 }
 
