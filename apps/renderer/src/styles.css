@@ -1272,3 +1272,61 @@ code { font-family: var(--jh-font-mono); font-size: 0.92em; }
   from { opacity: 0; transform: translate(8px, 8px); }
   to   { opacity: 1; transform: none; }
 }
+
+/* =========================================================================
+   Enrich modal + suggestion list
+   ========================================================================= */
+
+/* Wider modal for the side-by-side suggestion list. */
+.jh-modal--enrich { max-width: 640px; }
+
+.jh-enrich-list {
+  list-style: none;
+  margin: 0 0 var(--jh-s-2);
+  padding: 0;
+  max-height: 380px;
+  overflow-y: auto;
+  border: 1px solid var(--jh-border);
+  border-radius: var(--jh-r-md);
+  background: var(--jh-surface-muted);
+}
+.jh-enrich-row + .jh-enrich-row {
+  border-top: 1px solid var(--jh-border);
+}
+.jh-enrich-row {
+  padding: var(--jh-s-3) var(--jh-s-4);
+}
+.jh-enrich-row .jh-checkbox {
+  align-items: flex-start;
+  margin: 0;
+  color: var(--jh-text);
+}
+.jh-enrich-row__body {
+  display: flex; flex-direction: column; gap: 2px;
+  flex: 1;
+}
+.jh-enrich-row__markdown {
+  font-size: 13.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.jh-enrich-row__source {
+  font-size: 11.5px;
+  color: var(--jh-text-subtle);
+  font-family: var(--jh-font-mono);
+}
+
+.jh-enrich-count {
+  margin-right: auto;
+  font-size: 12.5px;
+  color: var(--jh-text-muted);
+  align-self: center;
+}
+
+.jh-enrich-fetching {
+  display: inline-flex; align-items: center; gap: var(--jh-s-2);
+  padding: var(--jh-s-4) 0 var(--jh-s-6);
+  color: var(--jh-text-muted);
+  font-size: 13px;
+}

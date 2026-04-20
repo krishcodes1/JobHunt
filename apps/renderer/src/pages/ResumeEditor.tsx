@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { MarkdownEditor } from '../components/MarkdownEditor';
 import { Icon } from '../components/Icon';
-import { api } from '../ipc';
+import { EnrichGitHubModal } from '../components/EnrichGitHubModal';
+import { api, type EnrichFragment } from '../ipc';
 
 export function ResumeEditor() {
   const [baseMd, setBaseMd] = useState('');
@@ -10,6 +11,9 @@ export function ResumeEditor() {
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [githubUrl, setGithubUrl] = useState('');
+  const [enrichOpen, setEnrichOpen] = useState(false);
+  const [enrichNotice, setEnrichNotice] = useState<string | null>(null);
 
   useEffect(() => {
     api.resume.get()
@@ -22,6 +26,11 @@ export function ResumeEditor() {
         setError(e?.message ?? String(e));
         setLoading(false);
       });
+    // Pull the user's github_url for pre-fill in the enrich modal. Failures
+    // are silent — the user can still type their username by hand.
+    api.profile.get()
+      .then(p => { if (p?.github_url) setGithubUrl(p.github_url); })
+      .catch(err => console.warn('profile:get failed (enrich prefill)', err));
   }, []);
 
   async function save() {
@@ -53,6 +62,31 @@ export function ResumeEditor() {
     }
   }
 
+  async function handleEnrichApply(fragment: EnrichFragment, acceptedIds: string[]) {
+    // Merge happens in main via IPC so both sides share a single source of
+    // truth for the merge logic. The renderer replaces the editor state
+    // with the merged Markdown but does NOT auto-save — the user still has
+    // to click Save resume.
+    try {
+      setError(null);
+      const res = await api.enrich.merge({
+        base_md: baseMd,
+        suggestions: fragment.suggestions,
+        accepted_ids: acceptedIds,
+      });
+      setBaseMd(res.merged_md);
+      const applied = res.applied.length;
+      setEnrichNotice(
+        applied > 0
+          ? `Merged ${applied} GitHub suggestion${applied === 1 ? '' : 's'}. Review and Save to keep.`
+          : 'No suggestions were selected — nothing changed.',
+      );
+    } catch (e: any) {
+      console.error('enrich:merge failed', e);
+      setError(e?.message ?? String(e));
+    }
+  }
+
   return (
     <div className="jh-page jh-page--dense">
       <header className="jh-page__header">
@@ -79,6 +113,21 @@ export function ResumeEditor() {
         </div>
       )}
 
+      {enrichNotice && (
+        <div className="jh-banner jh-banner--info" role="status">
+          <span className="jh-banner__icon"><Icon.Check /></span>
+          <span className="jh-banner__body">{enrichNotice}</span>
+          <button
+            type="button"
+            className="jh-banner__dismiss"
+            aria-label="Dismiss notice"
+            onClick={() => setEnrichNotice(null)}
+          >
+            <Icon.Close size={14} />
+          </button>
+        </div>
+      )}
+
       <section className="jh-upload">
         <div className="jh-upload__body">
           <div className="jh-upload__title">Upload your existing resume</div>
@@ -95,6 +144,30 @@ export function ResumeEditor() {
           {uploading ? 'Parsing…' : 'Upload resume'}
         </button>
       </section>
+
+      <section className="jh-upload">
+        <div className="jh-upload__body">
+          <div className="jh-upload__title">Import from GitHub</div>
+          <p className="jh-upload__hint">
+            Pull your top public repositories and draft a <code>## Projects</code>{' '}
+            section. Every suggestion is previewed before it merges — your saved
+            resume is untouched until you click <strong>Save resume</strong>.
+          </p>
+        </div>
+        <button
+          className="jh-btn jh-btn--ghost"
+          onClick={() => setEnrichOpen(true)}
+        >
+          Import from GitHub
+        </button>
+      </section>
+
+      <EnrichGitHubModal
+        open={enrichOpen}
+        defaultUsername={githubUrl}
+        onApply={handleEnrichApply}
+        onClose={() => setEnrichOpen(false)}
+      />
 
       <section className="jh-section">
         <div className="jh-section__title">
