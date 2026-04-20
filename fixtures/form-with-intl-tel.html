@@ -1,0 +1,29 @@
+<!doctype html>
+<html>
+<head><title>Apply — intl-tel-input phone widget</title></head>
+<body>
+<!--
+  intl-tel-input wraps a <input type="tel"> with a country-picker sibling.
+  The widget has distinctive iti__ classes on the wrapper + the selected-flag
+  element. Scanner should emit ONE phone_intl field covering both pieces;
+  the flag-country hidden input should NOT appear as a separate field.
+-->
+<form id="apply">
+  <label class="field" for="first_name">
+    First name
+    <input id="first_name" name="first_name" type="text">
+  </label>
+
+  <label for="phone">Phone</label>
+  <div class="iti iti__flag-container">
+    <div class="iti__selected-flag" role="combobox" aria-expanded="false" aria-label="Phone number country">
+      <span class="iti__flag iti__us"></span>
+    </div>
+    <input id="phone" type="tel" name="phone" required>
+    <input type="hidden" name="phone_country" value="us">
+  </div>
+
+  <button type="submit" id="submit-btn">Submit</button>
+</form>
+</body>
+</html>
