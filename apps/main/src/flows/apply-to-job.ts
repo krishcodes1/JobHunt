@@ -7,20 +7,28 @@ import { renderResumePdf } from '../browser/pdf';
 import { extractJobFromDom } from '../agent/tools/read-page';
 import { tailorResume } from '../agent/tools/tailor-resume';
 import { fillForm } from '../agent/tools/fill-form';
+import { classifyPage } from '../agent/tools/classify-page';
+import { handleLogin } from './handle-login';
+import { handleSignup } from './handle-signup';
+import { handleCode } from './handle-code';
 import { registerPending } from '../browser/pending';
 import type { AgentSession } from '../agent/session';
 import type { Database } from 'better-sqlite3';
 import path from 'node:path';
 import fsp from 'node:fs/promises';
 
-function emitProgress(job_id: number, stage: string, message: string): void {
+function emitProgress(job_id: number, stage: string, message: string, extras?: Record<string, unknown>): void {
   try {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     const { BrowserWindow } = require('electron');
     for (const win of BrowserWindow.getAllWindows()) {
-      win.webContents.send('apply:progress', { job_id, stage, message });
+      win.webContents.send('apply:progress', { job_id, stage, message, ...(extras ?? {}) });
     }
   } catch { /* not in Electron runtime (e.g., tests) */ }
+}
+
+function extractDomain(url: string): string {
+  try { return new URL(url).hostname; } catch { return url; }
 }
 
 function userDataDir(): string {
@@ -109,6 +117,52 @@ export async function applyToJob(params: {
       mode: 'review',
     });
 
+    // Classify the current page and dispatch to login / signup / code handlers
+    // until we either reach an application form, hit an unrecoverable page, or
+    // loop too many times.
+    const domain = extractDomain(url);
+    const MAX_AUTH_STEPS = 5;
+    let final_classification_kind: string = 'unknown';
+
+    for (let step = 0; step < MAX_AUTH_STEPS; step++) {
+      const currentHtml = await page.content();
+      const classification = await classifyPage(session, { url: page.url(), html: currentHtml });
+      final_classification_kind = classification.kind;
+
+      if (classification.kind === 'application' || classification.kind === 'unknown') {
+        break;
+      }
+
+      if (classification.kind === 'sso_only') {
+        throw new Error('This site only supports SSO (Google / Apple / Microsoft) login, which JobHunt doesn\'t handle yet.');
+      }
+
+      const bindProgress = (stage: string, message: string, extras?: Record<string, unknown>) =>
+        emitProgress(job_id, stage, message, { ...extras, application_id });
+
+      try {
+        if (classification.kind === 'login') {
+          emitProgress(job_id, 'authenticating', 'Sign in required…');
+          await handleLogin({ db, page, classification, application_id, domain, emitProgress: bindProgress });
+        } else if (classification.kind === 'signup') {
+          emitProgress(job_id, 'authenticating', 'Account creation required…');
+          const userRow = users.getById(user_id);
+          const profileEmail = userRow?.email ?? '';
+          await handleSignup({ db, page, classification, application_id, domain, profileEmail, emitProgress: bindProgress });
+        } else if (classification.kind === 'verification_code') {
+          emitProgress(job_id, 'authenticating', 'Verification code required…');
+          await handleCode({ page, classification, application_id, domain, emitProgress: bindProgress });
+        }
+      } catch (handlerErr) {
+        console.error('[apply-to-job] auth-handler step failed:', handlerErr);
+        // Treat as unrecoverable for this apply — surface the error.
+        throw handlerErr;
+      }
+    }
+
+    // Re-emit the "filling" stage now that we've navigated past any auth walls.
+    emitProgress(job_id, 'filling', 'Filling the application form…');
+
     // 6. Form-fill step — best-effort. Failures don't kill the apply flow.
     let formFilled = false;
     let filledCount = 0;
@@ -144,7 +198,7 @@ export async function applyToJob(params: {
       filledCount = fill.filled.length;
       unfilledCount = fill.unfilled.length;
     } catch (err) {
-      console.error('[apply-to-job] fill-form step failed:', err);
+      console.error(`[apply-to-job] fill-form step failed (last page kind: ${final_classification_kind}):`, err);
       await page.close().catch(() => { /* ignore */ });
       emitProgress(job_id, 'done_partial', 'Resume ready. Form couldn\'t be filled — you\'ll apply manually.');
     }
