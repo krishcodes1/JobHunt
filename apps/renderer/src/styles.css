@@ -622,3 +622,26 @@ code { font-family: var(--jh-font-mono); font-size: 0.92em; }
   margin: 0;
   line-height: 1.55;
 }
+
+/* =========================================================================
+   Profile form
+   ========================================================================= */
+
+.jh-field { display: block; margin-bottom: var(--jh-s-3); }
+.jh-field:last-child { margin-bottom: 0; }
+.jh-field__label {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--jh-text-muted);
+  margin-bottom: 4px;
+}
+.jh-field-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--jh-s-3);
+}
+@media (max-width: 640px) {
+  .jh-field-grid { grid-template-columns: 1fr; }
+}
+
