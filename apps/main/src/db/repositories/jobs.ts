@@ -1,6 +1,6 @@
 import type { Database } from 'better-sqlite3';
 
-export type JobStatus = 'queued' | 'extracted' | 'tailored' | 'rendered' | 'blocked' | 'failed';
+export type JobStatus = 'queued' | 'extracted' | 'tailored' | 'rendered' | 'ready_to_submit' | 'submitted' | 'blocked' | 'failed';
 export type JobSource = 'paste' | 'extension' | 'search';
 
 export interface Job {

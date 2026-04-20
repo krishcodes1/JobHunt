@@ -1,27 +1,46 @@
 import { JobsRepo } from '../db/repositories/jobs';
 import { ApplicationsRepo } from '../db/repositories/applications';
 import { ResumesRepo } from '../db/repositories/resumes';
+import { UsersRepo } from '../db/repositories/users';
 import { getBrowserContext, openPage } from '../browser/runner';
 import { renderResumePdf } from '../browser/pdf';
 import { extractJobFromDom } from '../agent/tools/read-page';
 import { tailorResume } from '../agent/tools/tailor-resume';
-import { AgentSession } from '../agent/session';
+import { fillForm } from '../agent/tools/fill-form';
+import { registerPending } from '../browser/pending';
+import type { AgentSession } from '../agent/session';
 import type { Database } from 'better-sqlite3';
 import path from 'node:path';
+import fsp from 'node:fs/promises';
+
+function userDataDir(): string {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const electron = require('electron');
+    if (electron?.app?.getPath) return electron.app.getPath('userData');
+  } catch { /* not in Electron */ }
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  return require('node:os').tmpdir();
+}
+
+function defaultPdfDir(): string {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const electron = require('electron');
+    if (electron?.app?.getPath) return path.join(electron.app.getPath('userData'), 'resumes');
+  } catch { /* not in Electron */ }
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  return path.join(require('node:os').tmpdir(), 'jobhunt-resumes');
+}
 
 export interface ApplyResult {
   job_id: number;
   application_id: number;
   pdf_path: string;
   fabrication_flags: string[];
-}
-
-function defaultPdfDir(): string {
-  try {
-    const electron = require('electron');
-    if (electron?.app?.getPath) return path.join(electron.app.getPath('userData'), 'resumes');
-  } catch { /* not in Electron */ }
-  return path.join(require('node:os').tmpdir(), 'jobhunt-resumes');
+  form_filled: boolean;
+  filled_count: number;
+  unfilled_count: number;
 }
 
 export async function applyToJob(params: {
@@ -35,34 +54,39 @@ export async function applyToJob(params: {
   const jobs = new JobsRepo(db);
   const apps = new ApplicationsRepo(db);
   const resumes = new ResumesRepo(db);
+  const users = new UsersRepo(db);
 
   const job_id = jobs.insert({ user_id, url, source: 'paste' });
 
   try {
+    // 1. Open the URL once. We keep the page alive past the extract step so
+    //    the form-fill step can reuse it. Closed if fill_form fails.
     const page = await openPage(url);
-    let extracted;
-    try {
-      const html = await page.content();
-      extracted = extractJobFromDom(html);
-    } finally {
-      await page.close().catch(() => { /* ignore */ });
-    }
+
+    // 2. Extract JD
+    const html = await page.content();
+    const extracted = extractJobFromDom(html);
     jobs.updateExtracted(job_id, extracted);
 
+    // 3. Tailor resume
     const resume = resumes.getLatestByUser(user_id);
-    if (!resume) throw new Error('No resume on file. Save one in the editor first.');
-
+    if (!resume) {
+      await page.close().catch(() => { /* ignore */ });
+      throw new Error('No resume on file. Save one in the Resume tab first.');
+    }
     const tailored = await tailorResume(session, {
       base_md: resume.base_md,
       all_skills_md: resume.all_skills_md,
       jd_text: extracted.jd_text,
     });
 
+    // 4. Render PDF
     const pdfPath = path.join(params.pdfDir ?? defaultPdfDir(), `job-${job_id}.pdf`);
     const ctx = await getBrowserContext();
     await renderResumePdf(ctx, tailored.tailored_md, pdfPath);
     jobs.updateStatus(job_id, 'rendered');
 
+    // 5. Insert application row
     const application_id = apps.insert({
       job_id,
       resume_version_id: resume.id,
@@ -71,11 +95,52 @@ export async function applyToJob(params: {
       mode: 'review',
     });
 
+    // 6. Form-fill step — best-effort. Failures don't kill the apply flow.
+    let formFilled = false;
+    let filledCount = 0;
+    let unfilledCount = 0;
+    try {
+      const user = users.getById(user_id);
+      if (!user) throw new Error('User profile missing');
+
+      const fill = await fillForm(session, {
+        browserPage: page,
+        user,
+        resumeMd: tailored.tailored_md,
+        tailoredPdfPath: pdfPath,
+        jobTitle: extracted.title,
+        jobCompany: extracted.company,
+        jdText: extracted.jd_text,
+      });
+
+      const screenshotPath = path.join(userDataDir(), 'screenshots', `apply-${application_id}.png`);
+      await fsp.mkdir(path.dirname(screenshotPath), { recursive: true });
+      await page.screenshot({ path: screenshotPath, fullPage: true });
+
+      apps.updateApplyArtifacts(application_id, {
+        filled_fields_json: JSON.stringify({ filled: fill.filled, unfilled: fill.unfilled }),
+        screenshot_path: screenshotPath,
+        apply_form_url: url,
+      });
+      jobs.updateStatus(job_id, 'ready_to_submit');
+      registerPending(application_id, { page, submitSelector: fill.submitSelector });
+
+      formFilled = true;
+      filledCount = fill.filled.length;
+      unfilledCount = fill.unfilled.length;
+    } catch (err) {
+      console.error('[apply-to-job] fill-form step failed:', err);
+      await page.close().catch(() => { /* ignore */ });
+    }
+
     return {
       job_id,
       application_id,
       pdf_path: pdfPath,
       fabrication_flags: tailored.fabrication.flagged,
+      form_filled: formFilled,
+      filled_count: filledCount,
+      unfilled_count: unfilledCount,
     };
   } catch (err) {
     jobs.updateStatus(job_id, 'failed');
