@@ -133,7 +133,7 @@ interface JobHuntApi {
     provideCode: (args: { application_id: number; code: string }) => Promise<boolean>;
     provideValidationFix: (args: {
       application_id: number;
-      fills: Array<{ selector: string; value: string }>;
+      fills: Array<{ selector: string; value: string; field?: ValidationProblemField }>;
     }) => Promise<SubmitOutcome>;
     cancel: (args: { application_id: number; kind: 'login' | 'signup' | 'code' | 'validation_fix' }) => Promise<boolean>;
   };
@@ -240,8 +240,16 @@ export interface ValidationProblemField {
   label: string;
   selector: string;
   errorMessage: string;
-  type: 'text' | 'email' | 'tel' | 'url' | 'textarea' | 'select' | 'file' | 'checkbox' | 'radio' | 'other';
+  type: 'text' | 'email' | 'tel' | 'url' | 'textarea' | 'select' | 'combobox' | 'file' | 'checkbox' | 'radio' | 'other';
   options?: string[];
+  /**
+   * Per-option selectors for `radio` + `combobox` fields. Index-aligned with
+   * `options[]`. retrySubmit uses these to click the specific radio input, or
+   * (for combobox) as a hint before falling back to text-based option lookup.
+   */
+  optionSelectors?: string[];
+  /** For combobox only: selector that opens the listbox menu when clicked. */
+  comboboxOpener?: string;
 }
 
 export interface SubmitOutcome {

@@ -154,7 +154,16 @@ export function registerIpcHandlers(): void {
       deliver(args.application_id, 'code', args)
   ));
   ipcMain.handle('applyContinue:provideValidationFix', wrapHandler('applyContinue:provideValidationFix',
-    async (_e, args: { application_id: number; fills: Array<{ selector: string; value: string }> }) => {
+    async (_e, args: {
+      application_id: number;
+      fills: Array<{
+        selector: string;
+        value: string;
+        // Optional hint that carries the field shape so the write-side can
+        // click comboboxes / radios instead of blindly typing.
+        field?: import('./flows/validation-errors').ValidationErrorField;
+      }>;
+    }) => {
       const db = getDb();
       const session = await createSession();
       return retrySubmit({

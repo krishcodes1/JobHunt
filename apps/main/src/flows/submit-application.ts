@@ -42,10 +42,23 @@ export interface SubmitResult {
   retry_count?: number;
 }
 
+/**
+ * Write-side fill payload. `field` is optional and only needed for combobox /
+ * radio fields where `page.fill` can't be used — retrySubmit consults the
+ * field type to pick the right Playwright primitive (click opener + option
+ * for combobox, click the specific radio for radio, etc). Plain text fills
+ * omit `field` and get the original `page.fill` path.
+ */
+export interface FillPayload {
+  selector: string;
+  value: string;
+  field?: ValidationErrorField;
+}
+
 export interface SubmitInput {
   db: Database;
   application_id: number;
-  manual_fills?: Array<{ selector: string; value: string }>;
+  manual_fills?: FillPayload[];
   /** Optional agent session for post-submit verification. If omitted, status is "uncertain". */
   session?: AgentSession;
 }
@@ -53,7 +66,7 @@ export interface SubmitInput {
 export interface RetrySubmitInput {
   db: Database;
   application_id: number;
-  fills: Array<{ selector: string; value: string }>;
+  fills: FillPayload[];
   session?: AgentSession;
 }
 
@@ -132,24 +145,55 @@ function buildOutcome(params: {
 }
 
 /**
- * Apply any `{selector, value}` fills to the page, silently logging
+ * Apply any `{selector, value, field?}` fills to the page, silently logging
  * per-selector failures (invalid selector, not-present element, etc.).
  * A bad fill never aborts the batch.
+ *
+ * Dispatch by `field.type` when a field is provided:
+ *   - `combobox`: click `field.comboboxOpener`, wait for listbox, click the
+ *     option whose visible text matches `value`.
+ *   - `radio`: click `field.optionSelectors[i]` where `options[i] === value`.
+ *   - `select`: `page.selectOption` (by label, fall back to value).
+ *   - `checkbox`: `page.check` if value is truthy.
+ *   - else: `page.fill`.
+ *
+ * No field → probe the tag at `selector` and pick between selectOption / fill.
+ * This keeps the legacy path (main app currently sends `{selector, value}`
+ * without a field) working unchanged.
  */
-async function applyFills(page: Page, fills: Array<{ selector: string; value: string }> | undefined): Promise<void> {
+async function applyFills(page: Page, fills: FillPayload[] | undefined): Promise<void> {
   if (!fills?.length) return;
   for (const f of fills) {
     if (typeof f.selector !== 'string' || typeof f.value !== 'string') continue;
     if (!f.value.trim()) continue;
     try {
-      // Selects can't be `page.fill`-ed — try selectOption first.
+      const type = f.field?.type;
+      if (type === 'combobox') {
+        await fillCombobox(page, f.field!, f.value);
+        continue;
+      }
+      if (type === 'radio') {
+        await fillRadio(page, f.field!, f.value);
+        continue;
+      }
+      if (type === 'checkbox') {
+        const truthy = /^(1|true|yes|on|checked)$/i.test(f.value.trim());
+        if (truthy) await page.check(f.selector).catch(() => {});
+        continue;
+      }
+      if (type === 'select') {
+        await page.selectOption(f.selector, { label: f.value }).catch(async () => {
+          await page.selectOption(f.selector, f.value).catch(() => {});
+        });
+        continue;
+      }
+      // No field type hint: probe the tag at the selector.
       const tag = await page.evaluate(
         (sel: string) => document.querySelector(sel)?.tagName?.toLowerCase() ?? '',
         f.selector,
       ).catch(() => '');
       if (tag === 'select') {
         await page.selectOption(f.selector, { label: f.value }).catch(async () => {
-          // Fall back to matching by value.
           await page.selectOption(f.selector, f.value).catch(() => {});
         });
       } else {
@@ -159,6 +203,70 @@ async function applyFills(page: Page, fills: Array<{ selector: string; value: st
       console.error('[submit] fill failed', f.selector, err);
     }
   }
+}
+
+/**
+ * Click the combobox opener, wait for the listbox, then click the `[role="option"]`
+ * whose visible text matches `value`. Falls through silently if we can't find
+ * the widget or no matching option — the subsequent submit will just re-error
+ * on the same field, surfaced back to the user via the next retry.
+ */
+async function fillCombobox(page: Page, field: ValidationErrorField, value: string): Promise<void> {
+  const opener = field.comboboxOpener || field.selector;
+  if (!opener) return;
+  try {
+    await page.locator(opener).first().click({ timeout: 1500 });
+  } catch {
+    return;
+  }
+  try {
+    await page.waitForSelector('[role="option"]', { state: 'visible', timeout: 1500 });
+  } catch {
+    return;
+  }
+  // Prefer exact-text match, then substring, then case-insensitive.
+  const candidates = [
+    page.locator('[role="option"]').filter({ hasText: new RegExp(`^\\s*${escapeRegex(value)}\\s*$`) }).first(),
+    page.locator('[role="option"]').filter({ hasText: value }).first(),
+    page.locator('[role="option"]').filter({ hasText: new RegExp(escapeRegex(value), 'i') }).first(),
+  ];
+  for (const cand of candidates) {
+    try {
+      if ((await cand.count()) > 0) {
+        await cand.click({ timeout: 1500 });
+        return;
+      }
+    } catch { /* try next */ }
+  }
+  // No match — close the menu so it doesn't swallow the submit click.
+  try { await page.keyboard.press('Escape'); } catch { /* ignore */ }
+  console.error('[submit] combobox option not found', opener, value);
+}
+
+/** Click the specific radio input whose option label matches `value`. */
+async function fillRadio(page: Page, field: ValidationErrorField, value: string): Promise<void> {
+  const opts = field.options ?? [];
+  const sels = field.optionSelectors ?? [];
+  // Index lookup by label (prefer exact, fall back to case-insensitive).
+  let idx = opts.findIndex(o => o === value);
+  if (idx < 0) idx = opts.findIndex(o => o.trim().toLowerCase() === value.trim().toLowerCase());
+  const sel = sels[idx];
+  if (idx < 0 || !sel) {
+    console.error('[submit] radio option not found', field.selector, value, opts);
+    return;
+  }
+  try {
+    await page.check(sel).catch(async () => {
+      // Some custom radios intercept `check` — fall back to a plain click.
+      await page.click(sel).catch(() => {});
+    });
+  } catch (err) {
+    console.error('[submit] radio click failed', sel, err);
+  }
+}
+
+function escapeRegex(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 /**

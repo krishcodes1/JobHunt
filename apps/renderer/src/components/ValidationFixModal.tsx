@@ -66,9 +66,16 @@ export function ValidationFixModal({ open, context, onClose, onResult }: Props) 
     if (!context) return;
     setSubmitting(true); setError(null);
     try {
+      // Build a selector→field map so we can attach the original field shape
+      // to each fill — the write-side uses `field.type` to pick between
+      // selectOption / click-opener-then-option / check / fill.
+      const fieldBySelector = new Map(context.problem_fields.map(f => [f.selector, f]));
       const fills = Object.entries(values)
         .filter(([, v]) => typeof v === 'string' && v.trim().length > 0)
-        .map(([selector, value]) => ({ selector, value }));
+        .map(([selector, value]) => {
+          const field = fieldBySelector.get(selector);
+          return field ? { selector, value, field } : { selector, value };
+        });
       const result = await api.applyContinue.provideValidationFix({
         application_id: context.application_id,
         fills,
