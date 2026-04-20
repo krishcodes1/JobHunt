@@ -117,10 +117,12 @@ async function readManifests(
   const out: string[] = [];
   for (let i = 0; i < reads.length; i++) {
     const r = reads[i];
+    const p = paths[i];
+    if (!r || !p) continue;
     if (r.status !== 'fulfilled' || !r.value) continue;
-    if (paths[i] === 'package.json') out.push(...parsePackageJson(r.value));
-    if (paths[i] === 'requirements.txt') out.push(...parseRequirementsTxt(r.value));
-    if (paths[i] === 'go.mod') out.push(...parseGoMod(r.value));
+    if (p === 'package.json') out.push(...parsePackageJson(r.value));
+    if (p === 'requirements.txt') out.push(...parseRequirementsTxt(r.value));
+    if (p === 'go.mod') out.push(...parseGoMod(r.value));
   }
   return out.filter((name) => FRAMEWORK_ALLOWLIST.has(name.toLowerCase()));
 }
@@ -164,9 +166,9 @@ export function parseRequirementsTxt(text: string): string[] {
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter((l) => l && !l.startsWith('#'))
-    .map((l) => l.split(/[=<>!~\s;]/)[0])
-    .map(normalizeName)
-    .filter(Boolean);
+    .map((l) => (l.split(/[=<>!~\s;]/)[0] ?? '').trim())
+    .filter(Boolean)
+    .map(normalizeName);
 }
 
 export function parseGoMod(text: string): string[] {
@@ -180,10 +182,10 @@ export function parseGoMod(text: string): string[] {
     if (inBlock && line === ')') { inBlock = false; continue; }
     if (line.startsWith('require ')) {
       const m = line.match(/^require\s+(\S+)/);
-      if (m) out.push(lastPathSegment(m[1]));
+      if (m && m[1]) out.push(lastPathSegment(m[1]));
     } else if (inBlock && line && !line.startsWith('//')) {
       const m = line.match(/^(\S+)/);
-      if (m) out.push(lastPathSegment(m[1]));
+      if (m && m[1]) out.push(lastPathSegment(m[1]));
     }
   }
   return out.map(normalizeName);

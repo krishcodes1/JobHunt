@@ -85,11 +85,14 @@ export function parseLevelsMarkdown(
   };
 }
 
+/** The currency glyphs we recognize. Keep in sync with detectCurrency. */
+const CUR = '[$£€]|CA\\$|A\\$';
+
 function pickRange(md: string): [number, number] | undefined {
-  // `$180,000 - $260,000` or `$180K–$260K` or `$180k to $260k`.
-  const re = /\$\s*([\d.,kKmM]+)\s*(?:[-–—]|to)\s*\$\s*([\d.,kKmM]+)/;
+  // `$180,000 - $260,000` or `£180K–£260K` or `$180k to $260k`.
+  const re = new RegExp(`(?:${CUR})\\s*([\\d.,kKmM]+)\\s*(?:[-–—]|to)\\s*(?:${CUR})\\s*([\\d.,kKmM]+)`);
   const m = md.match(re);
-  if (!m) return undefined;
+  if (!m || !m[1] || !m[2]) return undefined;
   const lo = parseMoney(m[1]);
   const hi = parseMoney(m[2]);
   if (lo == null || hi == null) return undefined;
@@ -99,20 +102,28 @@ function pickRange(md: string): [number, number] | undefined {
 
 function pickMedian(md: string): number | undefined {
   // `Median total compensation: $250,000` (with some flex on wording).
-  const re = /median[^$]{0,60}\$\s*([\d.,kKmM]+)/i;
+  const re = new RegExp(`median[^$£€]{0,60}(?:${CUR})\\s*([\\d.,kKmM]+)`, 'i');
   const m = md.match(re);
-  if (!m) return undefined;
+  if (!m || !m[1]) return undefined;
   return parseMoney(m[1]) ?? undefined;
 }
 
 function firstDollar(md: string): number | undefined {
-  const m = md.match(/\$\s*([\d.,kKmM]+)/);
-  return m ? (parseMoney(m[1]) ?? undefined) : undefined;
+  const re = new RegExp(`(?:${CUR})\\s*([\\d.,kKmM]+)`);
+  const m = md.match(re);
+  if (!m || !m[1]) return undefined;
+  return parseMoney(m[1]) ?? undefined;
 }
 
 export function parseMoney(raw: string): number | null {
   if (!raw) return null;
-  const s = raw.trim().toLowerCase().replace(/,/g, '');
+  let s = raw.trim().toLowerCase().replace(/,/g, '');
+  // Drop trailing punctuation that the greedy Levels range regex may have
+  // swept up (`$260k.` → `260k`). We only strip trailing non-(digit|letter).
+  s = s.replace(/[^0-9a-z]+$/g, '');
+  // Also drop a trailing `.` that isn't part of a decimal — i.e., if the
+  // last `.` isn't followed by digits in the original, treat it as junk.
+  s = s.replace(/\.(?!\d)/g, '');
   // `250k` → 250000, `1.2m` → 1_200_000, `250000` → 250000.
   const m = s.match(/^(\d+(?:\.\d+)?)([km])?$/);
   if (!m) return null;

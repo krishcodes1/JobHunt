@@ -98,8 +98,10 @@ export async function companyResearch(
   };
 
   for (let i = 0; i < adapters.length; i++) {
-    const { kind } = adapters[i];
+    const spec = adapters[i];
     const outcome = results[i];
+    if (!spec || !outcome) continue;
+    const kind: SignalType = spec.kind;
     const payload = toCachedPayload(outcome, kind);
     merged[kind] = payload;
     // Write cache (success OR error — both deserve TTL-backed memory).
