@@ -5,7 +5,11 @@ import { createSession } from './agent/session';
 import { JobsRepo } from './db/repositories/jobs';
 import { ResumesRepo } from './db/repositories/resumes';
 import { ApplicationsRepo } from './db/repositories/applications';
+import { UsersRepo } from './db/repositories/users';
 import { checkFabrication } from './agent/tools/fabrication-guard';
+import { submitApplication } from './flows/submit-application';
+import { deliver, cancel } from './flows/pause-registry';
+import { importFromFile } from './resume/import';
 
 function wrapHandler<T extends unknown[], R>(name: string, fn: (...args: T) => Promise<R>) {
   return async (...args: T): Promise<R> => {
@@ -34,19 +38,16 @@ export function registerIpcHandlers(): void {
   ipcMain.handle('resume:importFromFile', wrapHandler('resume:importFromFile', async (e) => {
     const session = await createSession();
     const sender = BrowserWindow.fromWebContents(e.sender) ?? undefined;
-    const { importFromFile } = await import('./resume/import');
     return importFromFile(session, { window: sender });
   }));
 
   ipcMain.handle('profile:get', wrapHandler('profile:get', async () => {
     const db = getDb();
-    const { UsersRepo } = await import('./db/repositories/users');
     return new UsersRepo(db).getById(1) ?? null;
   }));
 
   ipcMain.handle('profile:save', wrapHandler('profile:save', async (_e, patch: Record<string, string>) => {
     const db = getDb();
-    const { UsersRepo } = await import('./db/repositories/users');
     const repo = new UsersRepo(db);
     repo.updateProfile(1, patch);
     return repo.getById(1) ?? null;
@@ -83,7 +84,6 @@ export function registerIpcHandlers(): void {
     async (_e, args: { application_id: number; manual_fills?: Array<{ selector: string; value: string }> }) => {
       const db = getDb();
       const session = await createSession();
-      const { submitApplication } = await import('./flows/submit-application');
       return submitApplication({
         db,
         application_id: args.application_id,
@@ -94,27 +94,19 @@ export function registerIpcHandlers(): void {
   ));
 
   ipcMain.handle('applyContinue:provideLogin', wrapHandler('applyContinue:provideLogin',
-    async (_e, args: { application_id: number; email: string; password: string; remember: boolean }) => {
-      const { deliver } = await import('./flows/pause-registry');
-      return deliver(args.application_id, 'login', args);
-    }
+    async (_e, args: { application_id: number; email: string; password: string; remember: boolean }) =>
+      deliver(args.application_id, 'login', args)
   ));
   ipcMain.handle('applyContinue:provideSignup', wrapHandler('applyContinue:provideSignup',
-    async (_e, args: { application_id: number; email: string; password: string }) => {
-      const { deliver } = await import('./flows/pause-registry');
-      return deliver(args.application_id, 'signup', args);
-    }
+    async (_e, args: { application_id: number; email: string; password: string }) =>
+      deliver(args.application_id, 'signup', args)
   ));
   ipcMain.handle('applyContinue:provideCode', wrapHandler('applyContinue:provideCode',
-    async (_e, args: { application_id: number; code: string }) => {
-      const { deliver } = await import('./flows/pause-registry');
-      return deliver(args.application_id, 'code', args);
-    }
+    async (_e, args: { application_id: number; code: string }) =>
+      deliver(args.application_id, 'code', args)
   ));
   ipcMain.handle('applyContinue:cancel', wrapHandler('applyContinue:cancel',
-    async (_e, args: { application_id: number; kind: 'login' | 'signup' | 'code' }) => {
-      const { cancel } = await import('./flows/pause-registry');
-      return cancel(args.application_id, args.kind, 'User canceled');
-    }
+    async (_e, args: { application_id: number; kind: 'login' | 'signup' | 'code' }) =>
+      cancel(args.application_id, args.kind, 'User canceled')
   ));
 }
