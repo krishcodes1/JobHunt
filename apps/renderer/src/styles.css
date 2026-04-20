@@ -820,58 +820,154 @@ code { font-family: var(--jh-font-mono); font-size: 0.92em; }
 .jh-manual-fill { margin-top: var(--jh-s-4); }
 
 /* =========================================================================
-   Apply progress indicator
+   Apply progress indicator — the showpiece
    ========================================================================= */
 
 .jh-apply-progress {
-  margin: var(--jh-s-3) 0 var(--jh-s-6);
-  padding: var(--jh-s-4) var(--jh-s-5);
-  background: linear-gradient(180deg, var(--jh-accent-soft) 0%, rgba(238, 242, 255, 0.4) 100%);
+  position: relative;
+  margin: var(--jh-s-4) 0 var(--jh-s-6);
+  padding: var(--jh-s-5) var(--jh-s-6);
+  background:
+    linear-gradient(180deg,
+      var(--jh-accent-soft) 0%,
+      var(--jh-accent-subtle) 40%,
+      var(--jh-surface) 100%);
   border: 1px solid var(--jh-accent-border);
-  border-radius: var(--jh-r-lg);
-  animation: jh-fade-in 200ms var(--jh-ease);
+  border-radius: var(--jh-r-xl);
+  box-shadow: 0 6px 18px rgba(79, 70, 229, 0.06),
+              0 1px 3px rgba(28, 25, 23, 0.04);
+  animation: jh-progress-in 260ms var(--jh-ease);
+  overflow: hidden;
 }
+.jh-apply-progress::before {
+  /* Subtle top highlight stripe */
+  content: "";
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 1px;
+  background: linear-gradient(90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.9) 50%,
+    transparent 100%);
+  pointer-events: none;
+}
+@keyframes jh-progress-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: none; }
+}
+
+.jh-apply-progress--failed {
+  background:
+    linear-gradient(180deg,
+      var(--jh-error-soft) 0%,
+      rgba(254, 226, 226, 0.45) 45%,
+      var(--jh-surface) 100%);
+  border-color: #FECACA;
+  box-shadow: 0 6px 18px rgba(220, 38, 38, 0.06),
+              0 1px 3px rgba(28, 25, 23, 0.04);
+}
+
 .jh-apply-progress__header {
   display: flex; align-items: center; gap: var(--jh-s-2);
   color: var(--jh-accent-text);
-  font-size: 14px; font-weight: 500;
-  margin-bottom: var(--jh-s-3);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  margin-bottom: var(--jh-s-4);
+}
+.jh-apply-progress--failed .jh-apply-progress__header {
+  color: var(--jh-error-text);
 }
 .jh-apply-progress__message {
   color: var(--jh-text);
 }
 .jh-apply-progress__steps {
-  margin: 0; padding: 0; list-style: none;
-  display: flex; flex-direction: column; gap: 6px;
+  position: relative;
+  margin: 0; padding: 2px 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+/* Vertical track that fills as the active step advances */
+.jh-apply-progress__track {
+  position: absolute;
+  left: 9px;              /* bullet center = 18/2 = 9 */
+  top: 9px;
+  bottom: 9px;
+  width: 2px;
+  background: rgba(79, 70, 229, 0.15);
+  border-radius: 2px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.jh-apply-progress__track-fill {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 0%;
+  background: linear-gradient(180deg,
+    var(--jh-accent) 0%,
+    var(--jh-accent-hover) 100%);
+  border-radius: 2px;
+  transition: height var(--jh-t-slow) var(--jh-ease);
+}
+.jh-apply-progress--failed .jh-apply-progress__track-fill {
+  background: linear-gradient(180deg, var(--jh-error) 0%, #B91C1C 100%);
 }
 .jh-apply-progress__step {
-  display: flex; align-items: center; gap: var(--jh-s-2);
-  font-size: 13px;
+  position: relative;
+  display: flex; align-items: center; gap: 10px;
+  font-size: 13.5px;
   color: var(--jh-text-subtle);
   transition: color var(--jh-t-med) var(--jh-ease);
+  padding-left: 0;
 }
 .jh-apply-progress__step--active {
   color: var(--jh-accent-text);
   font-weight: 500;
 }
+.jh-apply-progress__step--active .jh-apply-progress__label {
+  animation: jh-label-pulse 2.2s ease-in-out infinite;
+}
+@keyframes jh-label-pulse {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.72; }
+}
 .jh-apply-progress__step--done {
   color: var(--jh-success-text);
 }
 .jh-apply-progress__bullet {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   width: 18px; height: 18px;
   align-items: center; justify-content: center;
-  position: relative;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--jh-surface);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85);
+  transition: background var(--jh-t-med) var(--jh-ease),
+              box-shadow var(--jh-t-med) var(--jh-ease);
+}
+.jh-apply-progress__step--done .jh-apply-progress__bullet {
+  background: var(--jh-success-soft);
+  color: var(--jh-success);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85);
+}
+.jh-apply-progress__step--active .jh-apply-progress__bullet {
+  background: #FFFFFF;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9),
+              0 0 0 5px rgba(79, 70, 229, 0.12);
 }
 .jh-apply-progress__bullet > * {
   animation: jh-bullet-enter 220ms var(--jh-ease) both;
 }
 @keyframes jh-bullet-enter {
-  from { opacity: 0; transform: scale(0.75); }
+  from { opacity: 0; transform: scale(0.72); }
   to   { opacity: 1; transform: none; }
 }
 
-/* Spinner */
+/* Spinner — slightly thicker, more defined */
 .jh-spin { animation: jh-spin 900ms linear infinite; transform-origin: 50% 50%; }
 @keyframes jh-spin { to { transform: rotate(360deg); } }
 
