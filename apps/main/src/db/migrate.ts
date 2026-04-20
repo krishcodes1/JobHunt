@@ -1,14 +1,46 @@
 import type { Database } from 'better-sqlite3';
 import { SCHEMA_SQL } from './schema';
 
-const CURRENT_VERSION = 1;
+const CURRENT_VERSION = 2;
+
+const MIGRATIONS: Record<number, (db: Database) => void> = {
+  2: (db) => {
+    const alters = [
+      "ALTER TABLE users ADD COLUMN phone TEXT NOT NULL DEFAULT ''",
+      "ALTER TABLE users ADD COLUMN location TEXT NOT NULL DEFAULT ''",
+      "ALTER TABLE users ADD COLUMN linkedin_url TEXT NOT NULL DEFAULT ''",
+      "ALTER TABLE users ADD COLUMN github_url TEXT NOT NULL DEFAULT ''",
+      "ALTER TABLE users ADD COLUMN portfolio_url TEXT NOT NULL DEFAULT ''",
+      "ALTER TABLE users ADD COLUMN work_auth_status TEXT NOT NULL DEFAULT ''",
+      "ALTER TABLE users ADD COLUMN needs_sponsorship TEXT NOT NULL DEFAULT ''",
+      "ALTER TABLE users ADD COLUMN preferred_start TEXT NOT NULL DEFAULT ''",
+      "ALTER TABLE users ADD COLUMN willing_to_relocate TEXT NOT NULL DEFAULT ''",
+      "ALTER TABLE users ADD COLUMN pronouns TEXT NOT NULL DEFAULT ''",
+      "ALTER TABLE applications ADD COLUMN screenshot_path TEXT",
+      "ALTER TABLE applications ADD COLUMN apply_form_url TEXT",
+    ];
+    for (const stmt of alters) {
+      try { db.exec(stmt); } catch (e: any) {
+        // Idempotent on repeated runs
+        if (!String(e.message).includes('duplicate column name')) throw e;
+      }
+    }
+  },
+};
 
 export function runMigrations(db: Database): void {
+  // Always run SCHEMA_SQL so CREATE TABLE IF NOT EXISTS is applied on fresh DBs.
   db.exec(SCHEMA_SQL);
   const row = db.prepare('SELECT version FROM schema_version').get() as { version: number } | undefined;
-  if (!row) {
+  const current = row?.version ?? 0;
+  if (current === 0) {
     db.prepare('INSERT INTO schema_version (version) VALUES (?)').run(CURRENT_VERSION);
-  } else if (row.version < CURRENT_VERSION) {
+    return;
+  }
+  for (let v = current + 1; v <= CURRENT_VERSION; v++) {
+    MIGRATIONS[v]?.(db);
+  }
+  if (current < CURRENT_VERSION) {
     db.prepare('UPDATE schema_version SET version = ?').run(CURRENT_VERSION);
   }
 }

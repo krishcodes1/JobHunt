@@ -3,6 +3,16 @@ CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL,
   email TEXT NOT NULL UNIQUE,
+  phone TEXT NOT NULL DEFAULT '',
+  location TEXT NOT NULL DEFAULT '',
+  linkedin_url TEXT NOT NULL DEFAULT '',
+  github_url TEXT NOT NULL DEFAULT '',
+  portfolio_url TEXT NOT NULL DEFAULT '',
+  work_auth_status TEXT NOT NULL DEFAULT '',
+  needs_sponsorship TEXT NOT NULL DEFAULT '',
+  preferred_start TEXT NOT NULL DEFAULT '',
+  willing_to_relocate TEXT NOT NULL DEFAULT '',
+  pronouns TEXT NOT NULL DEFAULT '',
   created_at INTEGER NOT NULL DEFAULT (strftime('%s','now'))
 );
 
@@ -33,6 +43,8 @@ CREATE TABLE IF NOT EXISTS applications (
   tailored_md TEXT NOT NULL,
   tailored_pdf_path TEXT,
   filled_fields_json TEXT,
+  screenshot_path TEXT,
+  apply_form_url TEXT,
   mode TEXT NOT NULL,
   outcome TEXT,
   submitted_at INTEGER

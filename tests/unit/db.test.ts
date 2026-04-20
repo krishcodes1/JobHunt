@@ -28,4 +28,79 @@ describe('db schema + jobs repo', () => {
     repo.updateStatus(id, 'extracted');
     expect(repo.getById(id)?.status).toBe('extracted');
   });
+
+  it('v2 fresh-DB schema exposes profile columns with empty-string defaults', () => {
+    // The existing beforeEach already ran runMigrations on a fresh :memory: DB.
+    // Seed a user and read profile columns back.
+    db.prepare(`INSERT INTO users (id, name, email) VALUES (2, 'Kris', 'kris@x')`).run();
+    const u = db.prepare('SELECT phone, linkedin_url, work_auth_status FROM users WHERE id = 2').get() as any;
+    expect(u.phone).toBe('');
+    expect(u.linkedin_url).toBe('');
+    expect(u.work_auth_status).toBe('');
+  });
+
+  it('migrates a simulated v1 database to v2 by adding profile columns', () => {
+    const v1db = new Database(':memory:');
+    // Build a minimal v1 shape (pre-profile users + pre-artifacts applications).
+    v1db.exec(`
+      CREATE TABLE users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        email TEXT NOT NULL UNIQUE,
+        created_at INTEGER NOT NULL DEFAULT (strftime('%s','now'))
+      );
+      CREATE TABLE resume_versions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        base_md TEXT NOT NULL,
+        all_skills_md TEXT NOT NULL DEFAULT '',
+        created_at INTEGER NOT NULL DEFAULT (strftime('%s','now'))
+      );
+      CREATE TABLE jobs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        url TEXT NOT NULL,
+        title TEXT, company TEXT, jd_text TEXT,
+        source TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'queued',
+        created_at INTEGER NOT NULL DEFAULT (strftime('%s','now'))
+      );
+      CREATE TABLE applications (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        job_id INTEGER NOT NULL,
+        resume_version_id INTEGER NOT NULL,
+        tailored_md TEXT NOT NULL,
+        tailored_pdf_path TEXT,
+        filled_fields_json TEXT,
+        mode TEXT NOT NULL,
+        outcome TEXT,
+        submitted_at INTEGER
+      );
+      CREATE TABLE schema_version (version INTEGER PRIMARY KEY);
+      INSERT INTO schema_version (version) VALUES (1);
+      INSERT INTO users (id, name, email) VALUES (1, 'Existing', 'existing@x');
+    `);
+
+    runMigrations(v1db);
+
+    const u = v1db.prepare('SELECT phone, linkedin_url, needs_sponsorship FROM users WHERE id = 1').get() as any;
+    expect(u.phone).toBe('');
+    expect(u.linkedin_url).toBe('');
+    expect(u.needs_sponsorship).toBe('');
+
+    // applications got new columns too
+    const cols = v1db.prepare(`PRAGMA table_info(applications)`).all() as Array<{name: string}>;
+    const names = cols.map(c => c.name);
+    expect(names).toContain('screenshot_path');
+    expect(names).toContain('apply_form_url');
+
+    const ver = v1db.prepare('SELECT version FROM schema_version').get() as { version: number };
+    expect(ver.version).toBe(2);
+  });
+
+  it('runMigrations is idempotent (running twice is safe)', () => {
+    runMigrations(db); // already ran in beforeEach; run again
+    const ver = db.prepare('SELECT version FROM schema_version').get() as { version: number };
+    expect(ver.version).toBe(2);
+  });
 });
