@@ -3,6 +3,7 @@ import { api } from '../ipc';
 import { Icon } from '../components/Icon';
 import { ReviewPanel } from '../components/ReviewPanel';
 import { PipelineEditor } from '../components/PipelineEditor';
+import { CompanyResearch } from '../components/CompanyResearch';
 import type { PipelineState } from '../types';
 
 type LoadState = 'loading' | 'ready' | 'empty' | 'error';
@@ -130,15 +131,6 @@ export function JobDetail(props: { jobId: number; onBack: () => void }) {
         </div>
       )}
 
-      <div className="jh-row" style={{ marginBottom: 'var(--jh-s-6)' }}>
-        <button
-          className="jh-btn jh-btn--primary"
-          onClick={() => api.application.openPdf(data.tailored_pdf_path)}
-        >
-          <Icon.ExternalLink /> Open PDF
-        </button>
-      </div>
-
       {job && (
         <PipelineEditor
           jobId={job.id}
@@ -160,6 +152,17 @@ export function JobDetail(props: { jobId: number; onBack: () => void }) {
           }}
         />
       )}
+
+      <div className="jh-row" style={{ marginBottom: 'var(--jh-s-6)' }}>
+        <button
+          className="jh-btn jh-btn--primary"
+          onClick={() => api.application.openPdf(data.tailored_pdf_path)}
+        >
+          <Icon.ExternalLink /> Open PDF
+        </button>
+      </div>
+
+      <CompanyResearch companyName={job?.company ?? null} />
 
       <section className="jh-section">
         <div className="jh-section__title">Tailored resume</div>

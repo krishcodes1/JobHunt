@@ -92,5 +92,14 @@ CREATE TABLE IF NOT EXISTS search_matches (
 CREATE INDEX IF NOT EXISTS idx_search_matches_ext
   ON search_matches(ats, company_slug, external_id);
 
+CREATE TABLE IF NOT EXISTS company_research_cache (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  company_slug TEXT NOT NULL,
+  signal_type TEXT NOT NULL,
+  data_json TEXT NOT NULL,
+  fetched_at INTEGER NOT NULL DEFAULT (strftime('%s','now')),
+  UNIQUE(company_slug, signal_type)
+);
+
 CREATE TABLE IF NOT EXISTS schema_version (version INTEGER PRIMARY KEY);
 `;

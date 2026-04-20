@@ -1,0 +1,62 @@
+{
+  "hits": [
+    {
+      "objectID": "100001",
+      "story_id": 100001,
+      "title": "OpenAI ships new reasoning model",
+      "story_text": null,
+      "url": "https://example.com/news/1",
+      "points": 420,
+      "created_at": "2026-04-10T12:00:00.000Z",
+      "_highlightResult": {
+        "title": { "value": "<em>OpenAI</em> ships new reasoning model", "matchLevel": "full" }
+      }
+    },
+    {
+      "objectID": "100002",
+      "story_id": 100002,
+      "title": "Show HN: A CLI for OpenAI evals",
+      "story_text": null,
+      "url": "https://example.com/news/2",
+      "points": 95,
+      "created_at": "2026-04-08T09:00:00.000Z",
+      "_highlightResult": {
+        "title": { "value": "Show HN: A CLI for <em>OpenAI</em> evals", "matchLevel": "full" }
+      }
+    },
+    {
+      "objectID": "100003",
+      "story_id": 100003,
+      "title": "Ask HN: Favorite IDE?",
+      "story_text": null,
+      "url": null,
+      "points": 200,
+      "created_at": "2026-04-06T09:00:00.000Z",
+      "_highlightResult": {
+        "title": { "value": "Ask HN: Favorite IDE?", "matchLevel": "none" }
+      }
+    },
+    {
+      "objectID": "100001-dup",
+      "story_id": 100001,
+      "title": "OpenAI ships new reasoning model",
+      "points": 10,
+      "created_at": "2026-04-10T12:00:00.000Z",
+      "_highlightResult": {
+        "title": { "value": "<em>OpenAI</em> ships new reasoning model", "matchLevel": "full" }
+      }
+    },
+    {
+      "objectID": "100004",
+      "story_id": 100004,
+      "title": "The model startup raising $10B",
+      "story_text": "Discussion about an OpenAI competitor.",
+      "points": 180,
+      "created_at": "2026-04-03T09:00:00.000Z",
+      "_highlightResult": {
+        "title": { "value": "The model startup raising $10B", "matchLevel": "none" },
+        "story_text": { "value": "Discussion about an <em>OpenAI</em> competitor.", "matchLevel": "full" }
+      }
+    }
+  ]
+}

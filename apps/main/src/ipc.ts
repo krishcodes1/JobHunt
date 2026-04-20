@@ -18,6 +18,7 @@ import {
 } from './db/repositories/searches';
 import { SearchMatchesRepo } from './db/repositories/search-matches';
 import { runSearch } from './discovery/scheduler';
+import { companyResearch } from './research/composite';
 
 function wrapHandler<T extends unknown[], R>(name: string, fn: (...args: T) => Promise<R>) {
   return async (...args: T): Promise<R> => {
@@ -187,4 +188,11 @@ export function registerIpcHandlers(): void {
         search,
       };
     }));
+
+  ipcMain.handle('research:forCompany', wrapHandler('research:forCompany',
+    async (_e, args: { company_name: string; bypass_cache?: boolean }) => {
+      const db = getDb();
+      return companyResearch(args.company_name, { db, bypassCache: args.bypass_cache });
+    }
+  ));
 }

@@ -1,7 +1,7 @@
 import type { Database } from 'better-sqlite3';
 import { SCHEMA_SQL } from './schema';
 
-const CURRENT_VERSION = 6;
+const CURRENT_VERSION = 7;
 
 const MIGRATIONS: Record<number, (db: Database) => void> = {
   2: (db) => {
@@ -101,6 +101,21 @@ const MIGRATIONS: Record<number, (db: Database) => void> = {
       try { db.exec(stmt); } catch (e: any) {
         if (!String(e.message).includes('duplicate column name')) throw e;
       }
+    }
+  },
+  7: (db) => {
+    // Phase 4 — company research cache. One table keyed by (slug, signal).
+    try {
+      db.exec(`CREATE TABLE IF NOT EXISTS company_research_cache (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        company_slug TEXT NOT NULL,
+        signal_type TEXT NOT NULL,
+        data_json TEXT NOT NULL,
+        fetched_at INTEGER NOT NULL DEFAULT (strftime('%s','now')),
+        UNIQUE(company_slug, signal_type)
+      )`);
+    } catch (e: any) {
+      if (!String(e.message).includes('already exists')) throw e;
     }
   },
 };

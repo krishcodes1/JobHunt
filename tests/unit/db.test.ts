@@ -95,7 +95,7 @@ describe('db schema + jobs repo', () => {
     expect(names).toContain('apply_form_url');
 
     const ver = v1db.prepare('SELECT version FROM schema_version').get() as { version: number };
-    expect(ver.version).toBe(6);
+    expect(ver.version).toBe(7);
   });
 
   it('migrates a v2 database to v3 by adding standard-question columns', () => {
@@ -128,7 +128,7 @@ describe('db schema + jobs repo', () => {
     expect(u.felony_conviction).toBe('');
     expect(u.desired_salary).toBe('');
     const ver = v2db.prepare('SELECT version FROM schema_version').get() as { version: number };
-    expect(ver.version).toBe(6);
+    expect(ver.version).toBe(7);
   });
 
   it('migrates a v3 database to v4 by adding site_credentials table', () => {
@@ -149,13 +149,48 @@ describe('db schema + jobs repo', () => {
     expect(cols.map(c => c.name)).toEqual(expect.arrayContaining(['id', 'domain', 'email', 'created_at']));
 
     const ver = v3db.prepare('SELECT version FROM schema_version').get() as { version: number };
-    expect(ver.version).toBe(6);
+    expect(ver.version).toBe(7);
+  });
+
+  it('migrates a v6 database to v7 by adding company_research_cache table', () => {
+    const v6db = new Database(':memory:');
+    // Minimal v6 shape — reserved phases 2a/3a would have populated v5/v6,
+    // but Phase 4 doesn't need any of that to light up; we only care that a
+    // jump from v6 → v7 creates the research cache table.
+    v6db.exec(`
+      CREATE TABLE schema_version (version INTEGER PRIMARY KEY);
+      INSERT INTO schema_version (version) VALUES (6);
+      CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL DEFAULT (strftime('%s','now')));
+    `);
+
+    runMigrations(v6db);
+
+    const tables = v6db.prepare(`SELECT name FROM sqlite_master WHERE type='table'`).all() as Array<{ name: string }>;
+    expect(tables.map(t => t.name)).toContain('company_research_cache');
+
+    const cols = v6db.prepare(`PRAGMA table_info(company_research_cache)`).all() as Array<{ name: string }>;
+    expect(cols.map(c => c.name)).toEqual(
+      expect.arrayContaining(['id', 'company_slug', 'signal_type', 'data_json', 'fetched_at']),
+    );
+
+    // UNIQUE(company_slug, signal_type) is enforced.
+    v6db.prepare(
+      `INSERT INTO company_research_cache (company_slug, signal_type, data_json, fetched_at) VALUES (?, ?, ?, ?)`,
+    ).run('stripe', 'salary', '{}', 1_700_000_000);
+    expect(() =>
+      v6db.prepare(
+        `INSERT INTO company_research_cache (company_slug, signal_type, data_json, fetched_at) VALUES (?, ?, ?, ?)`,
+      ).run('stripe', 'salary', '{}', 1_700_000_001),
+    ).toThrow(/UNIQUE/);
+
+    const ver = v6db.prepare('SELECT version FROM schema_version').get() as { version: number };
+    expect(ver.version).toBe(7);
   });
 
   it('runMigrations is idempotent (running twice is safe)', () => {
     runMigrations(db); // already ran in beforeEach; run again
     const ver = db.prepare('SELECT version FROM schema_version').get() as { version: number };
-    expect(ver.version).toBe(6);
+    expect(ver.version).toBe(7);
   });
 
   it('v6 fresh-DB schema exposes pipeline columns with sensible defaults', () => {
@@ -213,7 +248,7 @@ describe('db schema + jobs repo', () => {
     expect(row.pipeline_updated_at).toBeNull();
 
     const ver = v5db.prepare('SELECT version FROM schema_version').get() as { version: number };
-    expect(ver.version).toBe(6);
+    expect(ver.version).toBe(7);
   });
 
   it('v6 migration is idempotent (re-running against a v6 DB does not throw)', () => {

@@ -1,0 +1,56 @@
+[
+  {
+    "name": "openai-python",
+    "full_name": "openai/openai-python",
+    "fork": false,
+    "archived": false,
+    "stargazers_count": 22000,
+    "language": "Python",
+    "html_url": "https://github.com/openai/openai-python"
+  },
+  {
+    "name": "openai-node",
+    "full_name": "openai/openai-node",
+    "fork": false,
+    "archived": false,
+    "stargazers_count": 8400,
+    "language": "TypeScript",
+    "html_url": "https://github.com/openai/openai-node"
+  },
+  {
+    "name": "evals",
+    "full_name": "openai/evals",
+    "fork": false,
+    "archived": false,
+    "stargazers_count": 14000,
+    "language": "Python",
+    "html_url": "https://github.com/openai/evals"
+  },
+  {
+    "name": "some-old-fork",
+    "full_name": "openai/some-old-fork",
+    "fork": true,
+    "archived": false,
+    "stargazers_count": 50,
+    "language": "JavaScript",
+    "html_url": "https://github.com/openai/some-old-fork"
+  },
+  {
+    "name": "archived-thing",
+    "full_name": "openai/archived-thing",
+    "fork": false,
+    "archived": true,
+    "stargazers_count": 200,
+    "language": "Go",
+    "html_url": "https://github.com/openai/archived-thing"
+  },
+  {
+    "name": "tiktoken",
+    "full_name": "openai/tiktoken",
+    "fork": false,
+    "archived": false,
+    "stargazers_count": 9300,
+    "language": "Python",
+    "html_url": "https://github.com/openai/tiktoken"
+  }
+]
