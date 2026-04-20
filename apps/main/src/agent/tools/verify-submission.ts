@@ -17,6 +17,54 @@ export interface VerifySubmissionOutput {
 
 const KNOWN: readonly SubmissionStatus[] = ['success', 'failure', 'uncertain'];
 
+/**
+ * URL path segments that strongly indicate a successful application submit.
+ * Matched case-insensitively as PATH SEGMENTS (i.e. bounded by `/` or the end
+ * of the path), not substrings. That way `/confirmation-page` still counts
+ * (segment starts with `confirmation`) but `/unconfirmation` does not.
+ */
+const SUCCESS_PATH_PATTERNS: readonly string[] = [
+  'confirmation',
+  'thank-you',
+  'thankyou',
+  'thanks',
+  'success',
+  'submitted',
+  'application-received',
+  'applied',
+  'done',
+];
+
+/**
+ * Returns true if the URL's path contains one of the well-known
+ * "application received" segments. Used to short-circuit the verify step when
+ * we don't need Claude's help — e.g. Greenhouse redirects to
+ * `/jobs/12345/confirmation` after a successful submit.
+ *
+ * Matches are:
+ *  - Case-insensitive
+ *  - Bounded by `/` or end-of-path (not bare substring)
+ *  - Segment-START (so `confirmation-page` matches, `unconfirmation` doesn't)
+ */
+export function isConfirmationUrl(url: string): boolean {
+  if (!url || typeof url !== 'string') return false;
+  let pathname: string;
+  try {
+    pathname = new URL(url).pathname;
+  } catch {
+    // Not a valid absolute URL — treat path-like input as the pathname itself.
+    pathname = url.startsWith('/') ? url : `/${url}`;
+  }
+  const lower = pathname.toLowerCase();
+  for (const needle of SUCCESS_PATH_PATTERNS) {
+    // `/needle` as a full segment or prefix of a segment (e.g. `/needle`,
+    // `/needle/`, `/needle-page`). Requires the char BEFORE it to be `/`.
+    const re = new RegExp(`/${needle}(?=[/?#]|$|[-_])`, 'i');
+    if (re.test(lower)) return true;
+  }
+  return false;
+}
+
 const SYSTEM = `You are verifying whether a job application was successfully submitted. You see the URL, page title, and up to a few kilobytes of visible text from the post-submit page.
 
 Classify the submission status as one of:
@@ -35,6 +83,17 @@ export async function verifySubmission(
   session: AgentSession,
   input: VerifySubmissionInput,
 ): Promise<VerifySubmissionOutput> {
+  // Short-circuit: if the post-submit URL matches a well-known confirmation
+  // pattern, there's no need to ask Claude. This handles e.g. Greenhouse's
+  // `/jobs/<id>/confirmation` URL, which is an unambiguous success signal.
+  if (isConfirmationUrl(input.url)) {
+    return {
+      status: 'success',
+      confidence: 1.0,
+      evidence: 'URL path matches confirmation pattern',
+    };
+  }
+
   const prompt = [
     SYSTEM,
     '',
