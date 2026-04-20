@@ -122,7 +122,10 @@ export async function applyToJob(params: {
     // loop too many times.
     const domain = extractDomain(url);
     const MAX_AUTH_STEPS = 5;
+    const MAX_CONSECUTIVE_SAME_KIND = 2;
     let final_classification_kind: string = 'unknown';
+    let lastKind: string | null = null;
+    let sameKindCount = 0;
 
     for (let step = 0; step < MAX_AUTH_STEPS; step++) {
       const currentHtml = await page.content();
@@ -135,6 +138,26 @@ export async function applyToJob(params: {
 
       if (classification.kind === 'sso_only') {
         throw new Error('This site only supports SSO (Google / Apple / Microsoft) login, which JobHunt doesn\'t handle yet.');
+      }
+
+      // Bail out if the same auth kind keeps appearing — usually means credentials
+      // were wrong (or the code was mistyped) and we'd otherwise loop through the
+      // modal N times before timing out with a vague error.
+      if (classification.kind === lastKind) {
+        sameKindCount += 1;
+        if (sameKindCount > MAX_CONSECUTIVE_SAME_KIND) {
+          const label =
+            classification.kind === 'login' ? 'Login' :
+            classification.kind === 'signup' ? 'Sign-up' :
+            classification.kind === 'verification_code' ? 'Verification' :
+            'Authentication';
+          throw new Error(
+            `${label} failed ${MAX_CONSECUTIVE_SAME_KIND + 1} times on ${domain}. Double-check the credentials (or code) and try Apply again.`,
+          );
+        }
+      } else {
+        lastKind = classification.kind;
+        sameKindCount = 1;
       }
 
       const bindProgress = (stage: string, message: string, extras?: Record<string, unknown>) =>
