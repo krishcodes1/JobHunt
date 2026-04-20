@@ -764,3 +764,77 @@ code { font-family: var(--jh-font-mono); font-size: 0.92em; }
 .jh-btn--primary:not(:disabled):focus-visible {
   box-shadow: 0 0 0 3px var(--jh-accent-soft);
 }
+
+/* =========================================================================
+   Modal
+   ========================================================================= */
+
+.jh-modal__backdrop {
+  position: fixed; inset: 0;
+  background: rgba(28, 25, 23, 0.35);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 100;
+  animation: jh-fade-in 150ms var(--jh-ease);
+}
+.jh-modal {
+  background: var(--jh-surface);
+  border: 1px solid var(--jh-border);
+  border-radius: var(--jh-r-lg);
+  box-shadow: var(--jh-shadow-md);
+  padding: var(--jh-s-6);
+  width: 100%; max-width: 440px;
+  animation: jh-pop-in 180ms var(--jh-ease);
+}
+@keyframes jh-pop-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to   { opacity: 1; transform: none; }
+}
+.jh-modal__title {
+  font-size: 18px; font-weight: 600; letter-spacing: -0.01em;
+  margin-bottom: var(--jh-s-1);
+}
+.jh-modal__subtitle {
+  font-size: 13px; color: var(--jh-text-muted); line-height: 1.55;
+  margin: 0 0 var(--jh-s-5);
+}
+.jh-modal__footer {
+  display: flex; justify-content: flex-end; gap: var(--jh-s-2);
+  margin-top: var(--jh-s-5);
+}
+
+.jh-input-with-toggle {
+  display: flex; gap: var(--jh-s-2);
+}
+.jh-input-with-toggle .jh-input { flex: 1; }
+
+.jh-btn--sm {
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+.jh-checkbox {
+  display: flex; align-items: center; gap: var(--jh-s-2);
+  font-size: 13px; color: var(--jh-text-muted);
+  margin-top: var(--jh-s-2);
+  cursor: pointer;
+}
+.jh-checkbox input { margin: 0; accent-color: var(--jh-accent); }
+
+.jh-input--code {
+  font-family: var(--jh-font-mono);
+  font-size: 18px;
+  letter-spacing: 0.4em;
+  text-align: center;
+}
+
+.jh-toast {
+  position: fixed; bottom: var(--jh-s-4); right: var(--jh-s-4);
+  background: var(--jh-text);
+  color: #FFFFFF;
+  padding: 10px 14px;
+  border-radius: var(--jh-r-md);
+  font-size: 13px;
+  box-shadow: var(--jh-shadow-md);
+  animation: jh-fade-in 180ms var(--jh-ease);
+  z-index: 200;
+}
