@@ -22,6 +22,33 @@ export interface UserProfile {
   desired_salary: string;
   years_experience: string;
   how_heard: string;
+  // v10 — common job-application answers.
+  // 'immediate' | 'two_weeks' | 'one_month' | 'two_months' | 'specific_date' | ''
+  start_date_flexibility: string;
+  // ISO date (YYYY-MM-DD) when flexibility === 'specific_date', else ''.
+  start_date_specific: string;
+  // 'yes' | 'no' | ''
+  currently_employed: string;
+  current_employer: string;
+  // Free text, e.g. '2 weeks', 'none', '30 days'.
+  notice_period: string;
+  // 'remote' | 'hybrid' | 'onsite' | 'flexible' | ''
+  work_mode_preference: string;
+  salary_min: string;
+  salary_max: string;
+  // 'annual' | 'hourly' | 'either' | ''
+  salary_type: string;
+  // 'none' | 'up_to_25' | 'up_to_50' | 'up_to_75' | 'extensive' | ''
+  travel_willingness: string;
+  // 'yes' | 'no' | 'flexible' | ''
+  availability_weekends: string;
+  availability_evenings: string;
+  // 'yes' | 'no' | 'occasional' | ''
+  overtime_willing: string;
+  // 'yes' | 'no' | ''
+  has_drivers_license: string;
+  // Free text, e.g. 'English (native), Spanish (conversational)'.
+  languages_spoken: string;
   created_at: number;
 }
 
@@ -32,7 +59,14 @@ export type ProfileUpdate = Partial<Pick<UserProfile,
   'willing_to_relocate' | 'pronouns' |
   'over_18' | 'felony_conviction' | 'background_check_consent' |
   'drug_test_consent' | 'highest_education' | 'desired_salary' |
-  'years_experience' | 'how_heard'
+  'years_experience' | 'how_heard' |
+  // v10
+  'start_date_flexibility' | 'start_date_specific' |
+  'currently_employed' | 'current_employer' | 'notice_period' |
+  'work_mode_preference' |
+  'salary_min' | 'salary_max' | 'salary_type' |
+  'travel_willingness' | 'availability_weekends' | 'availability_evenings' | 'overtime_willing' |
+  'has_drivers_license' | 'languages_spoken'
 >>;
 
 const UPDATABLE: (keyof ProfileUpdate)[] = [
@@ -43,6 +77,13 @@ const UPDATABLE: (keyof ProfileUpdate)[] = [
   'over_18', 'felony_conviction', 'background_check_consent',
   'drug_test_consent', 'highest_education', 'desired_salary',
   'years_experience', 'how_heard',
+  // v10
+  'start_date_flexibility', 'start_date_specific',
+  'currently_employed', 'current_employer', 'notice_period',
+  'work_mode_preference',
+  'salary_min', 'salary_max', 'salary_type',
+  'travel_willingness', 'availability_weekends', 'availability_evenings', 'overtime_willing',
+  'has_drivers_license', 'languages_spoken',
 ];
 
 export class UsersRepo {

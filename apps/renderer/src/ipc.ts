@@ -62,6 +62,22 @@ export interface UserProfile {
   desired_salary: string;
   years_experience: string;
   how_heard: string;
+  // v10 — common job-application answers library.
+  start_date_flexibility: string;
+  start_date_specific: string;
+  currently_employed: string;
+  current_employer: string;
+  notice_period: string;
+  work_mode_preference: string;
+  salary_min: string;
+  salary_max: string;
+  salary_type: string;
+  travel_willingness: string;
+  availability_weekends: string;
+  availability_evenings: string;
+  overtime_willing: string;
+  has_drivers_license: string;
+  languages_spoken: string;
   created_at: number;
 }
 

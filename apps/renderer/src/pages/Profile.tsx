@@ -25,6 +25,11 @@ export function Profile() {
     };
   }
 
+  // v10 — the "specific date" input only appears when flexibility === 'specific_date'.
+  const showSpecificDate = draft.start_date_flexibility === 'specific_date';
+  // Current employer / notice period only matter when the user is currently employed.
+  const showEmployerFields = draft.currently_employed === 'yes';
+
   async function save() {
     try {
       setError(null);
@@ -154,10 +159,169 @@ export function Profile() {
       </section>
 
       <section className="jh-section">
+        <div className="jh-section__title">Availability & start date</div>
+        <p className="jh-section__hint">
+          Application forms often ask when you can start, whether you're currently working,
+          and whether you're free evenings/weekends. Filling these lets JobHunt answer
+          date pickers and multi-part availability questions without asking you each time.
+        </p>
+        <div className="jh-field-grid">
+          <label className="jh-field">
+            <span className="jh-field__label">When can you start?</span>
+            <select className="jh-input" disabled={loading} {...bind('start_date_flexibility')}>
+              <option value="">Select…</option>
+              <option value="immediate">Immediately</option>
+              <option value="two_weeks">In 2 weeks</option>
+              <option value="one_month">In 1 month</option>
+              <option value="two_months">In 2 months</option>
+              <option value="specific_date">On a specific date</option>
+            </select>
+          </label>
+          {showSpecificDate && (
+            <label className="jh-field">
+              <span className="jh-field__label">Specific start date</span>
+              <input
+                className="jh-input"
+                type="date"
+                disabled={loading}
+                {...bind('start_date_specific')}
+              />
+            </label>
+          )}
+        </div>
+        <div className="jh-field-grid">
+          <label className="jh-field">
+            <span className="jh-field__label">Currently employed?</span>
+            <select className="jh-input" disabled={loading} {...bind('currently_employed')}>
+              <option value="">Select…</option>
+              <option value="yes">Yes</option>
+              <option value="no">No</option>
+            </select>
+          </label>
+          {showEmployerFields && (
+            <label className="jh-field">
+              <span className="jh-field__label">Current employer</span>
+              <input
+                className="jh-input"
+                placeholder="e.g. Acme Corp"
+                disabled={loading}
+                {...bind('current_employer')}
+              />
+            </label>
+          )}
+        </div>
+        {showEmployerFields && (
+          <div className="jh-field-grid">
+            <label className="jh-field">
+              <span className="jh-field__label">Notice period</span>
+              <input
+                className="jh-input"
+                placeholder='e.g. "2 weeks" or "30 days"'
+                disabled={loading}
+                {...bind('notice_period')}
+              />
+            </label>
+          </div>
+        )}
+        <div className="jh-field-grid">
+          <label className="jh-field">
+            <span className="jh-field__label">Weekends?</span>
+            <select className="jh-input" disabled={loading} {...bind('availability_weekends')}>
+              <option value="">Select…</option>
+              <option value="yes">Yes</option>
+              <option value="no">No</option>
+              <option value="flexible">Flexible</option>
+            </select>
+          </label>
+          <label className="jh-field">
+            <span className="jh-field__label">Evenings?</span>
+            <select className="jh-input" disabled={loading} {...bind('availability_evenings')}>
+              <option value="">Select…</option>
+              <option value="yes">Yes</option>
+              <option value="no">No</option>
+              <option value="flexible">Flexible</option>
+            </select>
+          </label>
+        </div>
+        <div className="jh-field-grid">
+          <label className="jh-field">
+            <span className="jh-field__label">Overtime?</span>
+            <select className="jh-input" disabled={loading} {...bind('overtime_willing')}>
+              <option value="">Select…</option>
+              <option value="yes">Yes</option>
+              <option value="no">No</option>
+              <option value="occasional">Occasional</option>
+            </select>
+          </label>
+          <label className="jh-field">
+            <span className="jh-field__label">Travel willingness</span>
+            <select className="jh-input" disabled={loading} {...bind('travel_willingness')}>
+              <option value="">Select…</option>
+              <option value="none">None</option>
+              <option value="up_to_25">Up to 25%</option>
+              <option value="up_to_50">Up to 50%</option>
+              <option value="up_to_75">Up to 75%</option>
+              <option value="extensive">Extensive</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
+      <section className="jh-section">
+        <div className="jh-section__title">Compensation & work mode</div>
+        <p className="jh-section__hint">
+          Structured salary expectations let JobHunt answer min/max fields, range dropdowns,
+          and single "expected salary" inputs automatically. Leave min/max blank to fall
+          back to the free-text "Desired salary" field below.
+        </p>
+        <div className="jh-field-grid">
+          <label className="jh-field">
+            <span className="jh-field__label">Preferred work mode</span>
+            <select className="jh-input" disabled={loading} {...bind('work_mode_preference')}>
+              <option value="">Select…</option>
+              <option value="remote">Remote</option>
+              <option value="hybrid">Hybrid</option>
+              <option value="onsite">On-site</option>
+              <option value="flexible">Flexible</option>
+            </select>
+          </label>
+          <label className="jh-field">
+            <span className="jh-field__label">Salary type</span>
+            <select className="jh-input" disabled={loading} {...bind('salary_type')}>
+              <option value="">Select…</option>
+              <option value="annual">Annual salary</option>
+              <option value="hourly">Hourly</option>
+              <option value="either">Either</option>
+            </select>
+          </label>
+        </div>
+        <div className="jh-field-grid">
+          <label className="jh-field">
+            <span className="jh-field__label">Salary minimum</span>
+            <input
+              className="jh-input"
+              placeholder="e.g. $80,000 or $35/hr"
+              disabled={loading}
+              {...bind('salary_min')}
+            />
+          </label>
+          <label className="jh-field">
+            <span className="jh-field__label">Salary maximum</span>
+            <input
+              className="jh-input"
+              placeholder="e.g. $110,000 or $50/hr"
+              disabled={loading}
+              {...bind('salary_max')}
+            />
+          </label>
+        </div>
+      </section>
+
+      <section className="jh-section">
         <div className="jh-section__title">Preferences</div>
         <div className="jh-field-grid">
           <label className="jh-field">
-            <span className="jh-field__label">Preferred start date</span>
+            <span className="jh-field__label">Preferred start date (free text)</span>
             <input className="jh-input" placeholder="e.g. May 2026, or Immediately" disabled={loading} {...bind('preferred_start')} />
           </label>
           <label className="jh-field">
@@ -239,12 +403,32 @@ export function Profile() {
 
         <div className="jh-field-grid">
           <label className="jh-field">
-            <span className="jh-field__label">Desired salary</span>
+            <span className="jh-field__label">Desired salary (fallback)</span>
             <input className="jh-input" placeholder='e.g. "$80,000" or "Open to discussion"' disabled={loading} {...bind('desired_salary')} />
           </label>
           <label className="jh-field">
             <span className="jh-field__label">How did you hear about us?</span>
             <input className="jh-input" placeholder="e.g. LinkedIn, Handshake, referral" disabled={loading} {...bind('how_heard')} />
+          </label>
+        </div>
+
+        <div className="jh-field-grid">
+          <label className="jh-field">
+            <span className="jh-field__label">Valid driver's license?</span>
+            <select className="jh-input" disabled={loading} {...bind('has_drivers_license')}>
+              <option value="">Select…</option>
+              <option value="yes">Yes</option>
+              <option value="no">No</option>
+            </select>
+          </label>
+          <label className="jh-field">
+            <span className="jh-field__label">Languages spoken</span>
+            <input
+              className="jh-input"
+              placeholder="e.g. English (native), Spanish (conversational)"
+              disabled={loading}
+              {...bind('languages_spoken')}
+            />
           </label>
         </div>
       </section>
