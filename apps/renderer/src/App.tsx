@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Dashboard } from './pages/Dashboard';
 import { ResumeEditor } from './pages/ResumeEditor';
 import { Profile } from './pages/Profile';
@@ -8,16 +8,35 @@ import { api } from './ipc';
 
 type View = { name: 'dashboard' } | { name: 'resume' } | { name: 'profile' } | { name: 'job'; id: number };
 
+interface Toast { id: number; message: string; }
+
 export function App() {
   const [view, setView] = useState<View>({ name: 'dashboard' });
   const [modalMode, setModalMode] = useState<CredentialModalMode | null>(null);
   const [modalContext, setModalContext] = useState<CredentialModalContext | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<Toast | null>(null);
+  const toastTimer = useRef<number | null>(null);
+  const toastSeq = useRef(0);
 
   const navigate = (v: View) => (e?: React.MouseEvent) => {
     e?.preventDefault();
     setView(v);
   };
+
+  const showToast = (message: string) => {
+    toastSeq.current += 1;
+    const id = toastSeq.current;
+    setToast({ id, message });
+    if (toastTimer.current !== null) window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => {
+      setToast(curr => (curr?.id === id ? null : curr));
+      toastTimer.current = null;
+    }, 3500);
+  };
+
+  useEffect(() => () => {
+    if (toastTimer.current !== null) window.clearTimeout(toastTimer.current);
+  }, []);
 
   useEffect(() => {
     const off = api.apply.onProgress(ev => {
@@ -35,8 +54,7 @@ export function App() {
         setModalContext({ application_id, domain: anyEv.domain ?? '' });
         setModalMode('code');
       } else if (ev.stage === 'account_saved') {
-        setToast(`Saved credentials for ${anyEv.domain}`);
-        setTimeout(() => setToast(null), 3500);
+        showToast(`Saved credentials for ${anyEv.domain ?? 'site'}`);
       }
     });
     return () => { off?.(); };
@@ -82,7 +100,11 @@ export function App() {
         onClose={() => { setModalMode(null); setModalContext(null); }}
       />
 
-      {toast && <div className="jh-toast" role="status">{toast}</div>}
+      {toast && (
+        <div className="jh-toast" role="status" key={toast.id}>
+          {toast.message}
+        </div>
+      )}
     </div>
   );
 }
