@@ -1,19 +1,24 @@
 import React, { useMemo, useState } from 'react';
-import { api } from '../ipc';
+import { api, type ValidationProblemField } from '../ipc';
 import { Icon } from './Icon';
 import { CoverLetterCard } from './CoverLetterCard';
+import { ValidationFixModal, ValidationFixContext } from './ValidationFixModal';
 
 interface FilledField { label: string; value: string; selector: string }
 interface UnfilledField { label: string; selector: string; reason: string }
 
+type VerdictStatus = 'success' | 'failure' | 'uncertain' | 'needs_validation_fix' | 'exhausted';
+
 interface SubmissionVerdict {
-  status: 'success' | 'failure' | 'uncertain';
+  status: VerdictStatus;
   confidence: number;
   evidence: string;
   post_submit_url?: string;
   post_submit_title?: string;
   post_submit_screenshot?: string | null;
   submitted_at?: string;
+  problem_fields?: ValidationProblemField[];
+  retry_count?: number;
 }
 
 interface Props {
@@ -40,7 +45,7 @@ function parseOutcome(raw: string | null): SubmissionVerdict | { plain: string }
   return { plain: raw };
 }
 
-function verdictStyle(status: SubmissionVerdict['status']): { verdictClass: string; pillClass: string; icon: React.ReactNode; label: string } {
+function verdictStyle(status: VerdictStatus): { verdictClass: string; pillClass: string; icon: React.ReactNode; label: string } {
   if (status === 'success') return {
     verdictClass: 'jh-verdict--success',
     pillClass: 'jh-pill jh-pill--success',
@@ -52,6 +57,18 @@ function verdictStyle(status: SubmissionVerdict['status']): { verdictClass: stri
     pillClass: 'jh-pill jh-pill--error',
     icon: <Icon.Warning size={16} />,
     label: 'Submission appears to have failed',
+  };
+  if (status === 'needs_validation_fix') return {
+    verdictClass: 'jh-verdict--failure',
+    pillClass: 'jh-pill jh-pill--warning',
+    icon: <Icon.Warning size={16} />,
+    label: 'Fields need fixing before the site will accept it',
+  };
+  if (status === 'exhausted') return {
+    verdictClass: 'jh-verdict--failure',
+    pillClass: 'jh-pill jh-pill--error',
+    icon: <Icon.Warning size={16} />,
+    label: 'Retry limit hit — finish in the live browser',
   };
   return {
     verdictClass: 'jh-verdict--uncertain',
@@ -77,6 +94,7 @@ export function ReviewPanel({ application, onSubmitted }: Props) {
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<SubmissionVerdict | { error: string } | null>(null);
   const [manual, setManual] = useState<Record<string, string>>({});
+  const [resumeModalOpen, setResumeModalOpen] = useState(false);
 
   const parsed = useMemo<{ filled: FilledField[]; unfilled: UnfilledField[] }>(() => {
     try {
@@ -209,7 +227,21 @@ export function ReviewPanel({ application, onSubmitted }: Props) {
       </div>
 
       {/* Structured submission verdict */}
-      {verdict && <SubmissionVerdictCard verdict={verdict} />}
+      {verdict && (
+        <SubmissionVerdictCard
+          verdict={verdict}
+          onResumeValidationFix={() => setResumeModalOpen(true)}
+        />
+      )}
+
+      {/* Resume-from-stored-state: re-open the ValidationFixModal for a
+          needs_validation_fix outcome if the user closed the live modal. */}
+      <ValidationFixModal
+        open={resumeModalOpen && verdict?.status === 'needs_validation_fix' && Array.isArray(verdict.problem_fields) && verdict.problem_fields.length > 0}
+        context={verdict && verdict.status === 'needs_validation_fix' ? buildValidationContextFromVerdict(application.id, verdict) : null}
+        onClose={() => setResumeModalOpen(false)}
+        onResult={() => { setResumeModalOpen(false); onSubmitted(); }}
+      />
 
       {/* Legacy plain-text outcome (pre-verify rows) */}
       {!verdict && storedOutcome && 'plain' in storedOutcome && (
@@ -238,10 +270,37 @@ export function ReviewPanel({ application, onSubmitted }: Props) {
   );
 }
 
-function SubmissionVerdictCard({ verdict }: { verdict: SubmissionVerdict }) {
+function buildValidationContextFromVerdict(application_id: number, verdict: SubmissionVerdict): ValidationFixContext | null {
+  const fields = verdict.problem_fields ?? [];
+  if (fields.length === 0) return null;
+  let domain = '';
+  try {
+    if (verdict.post_submit_url) domain = new URL(verdict.post_submit_url).hostname;
+  } catch { /* ignore */ }
+  return {
+    application_id,
+    domain,
+    screenshot_path: verdict.post_submit_screenshot ?? null,
+    problem_fields: fields,
+    retry_count: typeof verdict.retry_count === 'number' ? verdict.retry_count : 1,
+    max_retries: 3,
+  };
+}
+
+function SubmissionVerdictCard({
+  verdict,
+  onResumeValidationFix,
+}: {
+  verdict: SubmissionVerdict;
+  onResumeValidationFix: () => void;
+}) {
   const style = verdictStyle(verdict.status);
   const confidencePct = Math.round((verdict.confidence ?? 0) * 100);
   const timestamp = formatTimestamp(verdict.submitted_at);
+  const isRecoverable = verdict.status === 'needs_validation_fix'
+    && Array.isArray(verdict.problem_fields)
+    && verdict.problem_fields.length > 0;
+  const isExhausted = verdict.status === 'exhausted';
 
   return (
     <div className={`jh-verdict ${style.verdictClass}`} role="status">
@@ -250,8 +309,13 @@ function SubmissionVerdictCard({ verdict }: { verdict: SubmissionVerdict }) {
         <div className="jh-verdict__head-body">
           <div className="jh-verdict__label-row">
             <span className="jh-verdict__label">{style.label}</span>
-            {confidencePct > 0 && (
+            {confidencePct > 0 && verdict.status !== 'needs_validation_fix' && verdict.status !== 'exhausted' && (
               <span className={style.pillClass}>{confidencePct}% confidence</span>
+            )}
+            {isRecoverable && verdict.retry_count !== undefined && (
+              <span className={style.pillClass}>
+                Attempt {verdict.retry_count} of 3
+              </span>
             )}
           </div>
           {verdict.evidence && (
@@ -259,6 +323,57 @@ function SubmissionVerdictCard({ verdict }: { verdict: SubmissionVerdict }) {
           )}
         </div>
       </div>
+
+      {/* Resumable validation-fix: surface a CTA + the list of fields. */}
+      {isRecoverable && (
+        <div className="jh-verdict__resume">
+          <p className="jh-section__hint">
+            The site flagged {verdict.problem_fields!.length} required field
+            {verdict.problem_fields!.length === 1 ? '' : 's'}:
+          </p>
+          <ul className="jh-verdict__field-list">
+            {verdict.problem_fields!.map((f, i) => (
+              <li key={i}>
+                <strong>{f.label}</strong>
+                <span className="jh-verdict__field-error"> — {f.errorMessage}</span>
+              </li>
+            ))}
+          </ul>
+          <button
+            type="button"
+            className="jh-btn jh-btn--primary"
+            onClick={onResumeValidationFix}
+          >
+            Resume validation fix
+          </button>
+        </div>
+      )}
+
+      {/* Exhausted: nothing more we can do automatically — nudge toward the live browser. */}
+      {isExhausted && (
+        <div className="jh-verdict__resume">
+          <p className="jh-section__hint">
+            JobHunt tried to re-submit 3 times and the site is still rejecting it.
+            The screenshot below is the last page we saw. Open the site in your
+            browser, sign in if needed, and finish the application by hand.
+          </p>
+          {Array.isArray(verdict.problem_fields) && verdict.problem_fields.length > 0 && (
+            <>
+              <p className="jh-section__hint" style={{ marginTop: 'var(--jh-s-2)' }}>
+                Fields that were still failing:
+              </p>
+              <ul className="jh-verdict__field-list">
+                {verdict.problem_fields.map((f, i) => (
+                  <li key={i}>
+                    <strong>{f.label}</strong>
+                    <span className="jh-verdict__field-error"> — {f.errorMessage}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      )}
 
       {(verdict.post_submit_url || verdict.post_submit_title) && (
         <p className="jh-verdict__meta">
@@ -279,9 +394,9 @@ function SubmissionVerdictCard({ verdict }: { verdict: SubmissionVerdict }) {
           <p className="jh-verdict__shot-caption">
             {timestamp && <span className="jh-verdict__shot-timestamp">Captured {timestamp}</span>}
             <span>
-              This is the page the site showed after the Submit click. Compare it to
-              what a real "thank you" page looks like — if it matches, you're set.
-              If not, sign in to the site directly and re-apply.
+              {verdict.status === 'success'
+                ? 'This is the page the site showed after the Submit click. Compare it to what a real "thank you" page looks like — if it matches, you\'re set.'
+                : 'This is the last page JobHunt saw. The highlighted fields in the modal above matched the site\'s own error markers.'}
             </span>
           </p>
         </div>

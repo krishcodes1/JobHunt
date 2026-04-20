@@ -6,7 +6,8 @@ import { JobDetail } from './pages/JobDetail';
 import { Searches } from './pages/Searches';
 import { InterviewPrep } from './pages/InterviewPrep';
 import { CredentialModal, CredentialModalMode, CredentialModalContext } from './components/CredentialModal';
-import { api } from './ipc';
+import { ValidationFixModal, ValidationFixContext } from './components/ValidationFixModal';
+import { api, type ValidationProblemField } from './ipc';
 
 type View =
   | { name: 'dashboard' }
@@ -22,6 +23,7 @@ export function App() {
   const [view, setView] = useState<View>({ name: 'dashboard' });
   const [modalMode, setModalMode] = useState<CredentialModalMode | null>(null);
   const [modalContext, setModalContext] = useState<CredentialModalContext | null>(null);
+  const [validationContext, setValidationContext] = useState<ValidationFixContext | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   const toastTimer = useRef<number | null>(null);
   const toastSeq = useRef(0);
@@ -50,7 +52,12 @@ export function App() {
     const off = api.apply.onProgress(ev => {
       const anyEv = ev as any;
       const application_id = typeof anyEv.application_id === 'number' ? anyEv.application_id : -1;
-      if (application_id < 0 && (ev.stage === 'needs_login' || ev.stage === 'needs_signup' || ev.stage === 'needs_code')) return;
+      const requiresAppId =
+        ev.stage === 'needs_login' ||
+        ev.stage === 'needs_signup' ||
+        ev.stage === 'needs_code' ||
+        ev.stage === 'needs_validation_fix';
+      if (application_id < 0 && requiresAppId) return;
 
       if (ev.stage === 'needs_login') {
         setModalContext({ application_id, domain: anyEv.domain ?? '', email_hint: anyEv.email_hint ?? null });
@@ -61,6 +68,15 @@ export function App() {
       } else if (ev.stage === 'needs_code') {
         setModalContext({ application_id, domain: anyEv.domain ?? '' });
         setModalMode('code');
+      } else if (ev.stage === 'needs_validation_fix') {
+        setValidationContext({
+          application_id,
+          domain: anyEv.domain ?? '',
+          screenshot_path: typeof anyEv.screenshot_path === 'string' ? anyEv.screenshot_path : null,
+          problem_fields: Array.isArray(anyEv.problem_fields) ? (anyEv.problem_fields as ValidationProblemField[]) : [],
+          retry_count: typeof anyEv.retry_count === 'number' ? anyEv.retry_count : 1,
+          max_retries: typeof anyEv.max_retries === 'number' ? anyEv.max_retries : 3,
+        });
       } else if (ev.stage === 'account_saved') {
         showToast(`Saved credentials for ${anyEv.domain ?? 'site'}`);
       }
@@ -122,6 +138,26 @@ export function App() {
         mode={modalMode}
         context={modalContext}
         onClose={() => { setModalMode(null); setModalContext(null); }}
+      />
+
+      <ValidationFixModal
+        open={validationContext !== null}
+        context={validationContext}
+        onClose={() => setValidationContext(null)}
+        onResult={(r) => {
+          // Toast the result so the user sees a confirmation bubble.
+          if (r.status === 'success') {
+            showToast('Submitted — confirmed');
+          } else if (r.status === 'needs_validation_fix') {
+            showToast('Still failing — check the modal');
+            // The backend emits a fresh needs_validation_fix progress event
+            // on its own, which reopens the modal with the new retry count.
+          } else if (r.status === 'exhausted') {
+            showToast('Retry limit hit — finish in the live browser');
+          } else {
+            showToast('Retry finished — check the review panel');
+          }
+        }}
       />
 
       {toast && (

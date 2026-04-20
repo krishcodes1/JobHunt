@@ -48,7 +48,9 @@ const api = {
       ipcRenderer.invoke('applyContinue:provideSignup', args),
     provideCode: (args: { application_id: number; code: string }) =>
       ipcRenderer.invoke('applyContinue:provideCode', args),
-    cancel: (args: { application_id: number; kind: 'login' | 'signup' | 'code' }) =>
+    provideValidationFix: (args: { application_id: number; fills: Array<{ selector: string; value: string }> }) =>
+      ipcRenderer.invoke('applyContinue:provideValidationFix', args),
+    cancel: (args: { application_id: number; kind: 'login' | 'signup' | 'code' | 'validation_fix' }) =>
       ipcRenderer.invoke('applyContinue:cancel', args),
   },
   apply: {

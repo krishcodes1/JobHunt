@@ -107,7 +107,7 @@ interface JobHuntApi {
     getByJob: (job_id: number) => Promise<any>;
     openPdf: (path: string) => Promise<string>;
     submit: (application_id: number, manual_fills?: Array<{ selector: string; value: string }>) =>
-      Promise<{ ok: true; outcome: string }>;
+      Promise<SubmitOutcome>;
     updateCoverLetter: (args: { application_id: number; cover_letter_md: string }) =>
       Promise<{ ok: true }>;
   };
@@ -115,7 +115,11 @@ interface JobHuntApi {
     provideLogin: (args: { application_id: number; email: string; password: string; remember: boolean }) => Promise<boolean>;
     provideSignup: (args: { application_id: number; email: string; password: string }) => Promise<boolean>;
     provideCode: (args: { application_id: number; code: string }) => Promise<boolean>;
-    cancel: (args: { application_id: number; kind: 'login' | 'signup' | 'code' }) => Promise<boolean>;
+    provideValidationFix: (args: {
+      application_id: number;
+      fills: Array<{ selector: string; value: string }>;
+    }) => Promise<SubmitOutcome>;
+    cancel: (args: { application_id: number; kind: 'login' | 'signup' | 'code' | 'validation_fix' }) => Promise<boolean>;
   };
   apply: {
     onProgress: (cb: (ev: { job_id: number; stage: string; message: string } & Record<string, unknown>) => void) => () => void;
@@ -214,6 +218,39 @@ export interface InterviewPrepDetail extends InterviewPrepRow {
   pack: PrepPack | null;
   fabrication_flags: string[];
   job?: import('./types').Job | null;
+}
+
+export interface ValidationProblemField {
+  label: string;
+  selector: string;
+  errorMessage: string;
+  type: 'text' | 'email' | 'tel' | 'url' | 'textarea' | 'select' | 'file' | 'checkbox' | 'radio' | 'other';
+  options?: string[];
+}
+
+export interface SubmitOutcome {
+  ok: true;
+  outcome: string;
+  status: 'success' | 'failure' | 'uncertain' | 'needs_validation_fix' | 'exhausted';
+  confidence: number;
+  evidence: string;
+  post_submit_url?: string;
+  post_submit_title?: string;
+  post_submit_screenshot?: string;
+  problem_fields?: ValidationProblemField[];
+  retry_count?: number;
+}
+
+export interface NeedsValidationFixEvent {
+  stage: 'needs_validation_fix';
+  application_id: number;
+  job_id: number;
+  message: string;
+  domain: string;
+  screenshot_path: string | null;
+  problem_fields: ValidationProblemField[];
+  retry_count: number;
+  max_retries: number;
 }
 
 declare global { interface Window { jobhunt: JobHuntApi; } }
