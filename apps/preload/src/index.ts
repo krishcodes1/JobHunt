@@ -38,6 +38,13 @@ const api = {
       return () => { ipcRenderer.removeListener('apply:progress', handler); };
     },
   },
+  search: {
+    list: () => ipcRenderer.invoke('search:list'),
+    create: (args: { name: string; filters: unknown }) => ipcRenderer.invoke('search:create', args),
+    update: (args: { id: number; name?: string; filters?: unknown }) => ipcRenderer.invoke('search:update', args),
+    delete: (id: number) => ipcRenderer.invoke('search:delete', { id }),
+    run: (id: number) => ipcRenderer.invoke('search:run', { id }),
+  },
 };
 
 contextBridge.exposeInMainWorld('jobhunt', api);

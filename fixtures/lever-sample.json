@@ -1,0 +1,43 @@
+[
+  {
+    "id": "abc-123-uuid",
+    "text": "Software Engineer, Frontend",
+    "categories": {
+      "location": "New York, NY",
+      "team": "Engineering",
+      "commitment": "Full-time"
+    },
+    "hostedUrl": "https://jobs.lever.co/acme/abc-123-uuid",
+    "applyUrl": "https://jobs.lever.co/acme/abc-123-uuid/apply",
+    "createdAt": 1745654400000,
+    "descriptionPlain": "Build delightful user interfaces with TypeScript and React."
+  },
+  {
+    "id": "def-456-uuid",
+    "text": "Engineering Manager, Infrastructure",
+    "categories": {
+      "location": "Remote",
+      "team": "Engineering",
+      "commitment": "Full-time"
+    },
+    "hostedUrl": "https://jobs.lever.co/acme/def-456-uuid",
+    "createdAt": 1740000000000,
+    "descriptionPlain": "Lead our infra team."
+  },
+  {
+    "id": "ghi-789-uuid",
+    "text": "Product Designer",
+    "categories": {
+      "location": "San Francisco, CA",
+      "team": "Design",
+      "commitment": "Full-time"
+    },
+    "hostedUrl": "https://jobs.lever.co/acme/ghi-789-uuid"
+  },
+  {
+    "id": "jkl-000-uuid",
+    "text": "",
+    "categories": { "location": "Austin, TX" },
+    "hostedUrl": "https://jobs.lever.co/acme/jkl-000-uuid"
+  }
+]

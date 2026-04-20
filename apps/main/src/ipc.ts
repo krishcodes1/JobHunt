@@ -10,6 +10,13 @@ import { checkFabrication } from './agent/tools/fabrication-guard';
 import { submitApplication } from './flows/submit-application';
 import { deliver, cancel } from './flows/pause-registry';
 import { importFromFile } from './resume/import';
+import {
+  SearchesRepo,
+  normalizeFilters,
+  type SearchFilters,
+} from './db/repositories/searches';
+import { SearchMatchesRepo } from './db/repositories/search-matches';
+import { runSearch } from './discovery/scheduler';
 
 function wrapHandler<T extends unknown[], R>(name: string, fn: (...args: T) => Promise<R>) {
   return async (...args: T): Promise<R> => {
@@ -109,4 +116,61 @@ export function registerIpcHandlers(): void {
     async (_e, args: { application_id: number; kind: 'login' | 'signup' | 'code' }) =>
       cancel(args.application_id, args.kind, 'User canceled')
   ));
+
+  ipcMain.handle('search:list', wrapHandler('search:list', async () => {
+    const db = getDb();
+    const searches = new SearchesRepo(db).listByUser(1);
+    const matchesRepo = new SearchMatchesRepo(db);
+    return searches.map(s => ({
+      ...s,
+      match_count: matchesRepo.countBySearch(s.id),
+      new_since_last_run: s.last_run_at == null ? 0 : matchesRepo.countNewSince(s.id, s.last_run_at - 1),
+    }));
+  }));
+
+  ipcMain.handle('search:create', wrapHandler('search:create',
+    async (_e, args: { name: string; filters: Partial<SearchFilters> }) => {
+      const db = getDb();
+      const repo = new SearchesRepo(db);
+      const id = repo.insert({
+        user_id: 1,
+        name: args.name.trim() || 'Untitled search',
+        filters: normalizeFilters(args.filters),
+      });
+      return repo.getById(id);
+    }));
+
+  ipcMain.handle('search:update', wrapHandler('search:update',
+    async (_e, args: { id: number; name?: string; filters?: Partial<SearchFilters> }) => {
+      const db = getDb();
+      const repo = new SearchesRepo(db);
+      repo.update(args.id, {
+        name: args.name,
+        filters: args.filters ? normalizeFilters(args.filters) : undefined,
+      });
+      return repo.getById(args.id);
+    }));
+
+  ipcMain.handle('search:delete', wrapHandler('search:delete',
+    async (_e, args: { id: number }) => {
+      const db = getDb();
+      new SearchesRepo(db).delete(args.id);
+      return { ok: true };
+    }));
+
+  ipcMain.handle('search:run', wrapHandler('search:run',
+    async (_e, args: { id: number }) => {
+      const db = getDb();
+      const startedAt = Math.floor(Date.now() / 1000);
+      const before = new SearchMatchesRepo(db).countBySearch(args.id);
+      const summary = await runSearch(db, args.id, { user_id: 1 });
+      const after = new SearchMatchesRepo(db).countBySearch(args.id);
+      const search = new SearchesRepo(db).getById(args.id) ?? null;
+      return {
+        ...summary,
+        new_match_rows: after - before,
+        started_at: startedAt,
+        search,
+      };
+    }));
 }

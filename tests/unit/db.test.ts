@@ -95,7 +95,7 @@ describe('db schema + jobs repo', () => {
     expect(names).toContain('apply_form_url');
 
     const ver = v1db.prepare('SELECT version FROM schema_version').get() as { version: number };
-    expect(ver.version).toBe(4);
+    expect(ver.version).toBe(5);
   });
 
   it('migrates a v2 database to v3 by adding standard-question columns', () => {
@@ -128,7 +128,7 @@ describe('db schema + jobs repo', () => {
     expect(u.felony_conviction).toBe('');
     expect(u.desired_salary).toBe('');
     const ver = v2db.prepare('SELECT version FROM schema_version').get() as { version: number };
-    expect(ver.version).toBe(4);
+    expect(ver.version).toBe(5);
   });
 
   it('migrates a v3 database to v4 by adding site_credentials table', () => {
@@ -149,12 +149,12 @@ describe('db schema + jobs repo', () => {
     expect(cols.map(c => c.name)).toEqual(expect.arrayContaining(['id', 'domain', 'email', 'created_at']));
 
     const ver = v3db.prepare('SELECT version FROM schema_version').get() as { version: number };
-    expect(ver.version).toBe(4);
+    expect(ver.version).toBe(5);
   });
 
   it('runMigrations is idempotent (running twice is safe)', () => {
     runMigrations(db); // already ran in beforeEach; run again
     const ver = db.prepare('SELECT version FROM schema_version').get() as { version: number };
-    expect(ver.version).toBe(4);
+    expect(ver.version).toBe(5);
   });
 });

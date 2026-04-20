@@ -3,10 +3,16 @@ import { Dashboard } from './pages/Dashboard';
 import { ResumeEditor } from './pages/ResumeEditor';
 import { Profile } from './pages/Profile';
 import { JobDetail } from './pages/JobDetail';
+import { Searches } from './pages/Searches';
 import { CredentialModal, CredentialModalMode, CredentialModalContext } from './components/CredentialModal';
 import { api } from './ipc';
 
-type View = { name: 'dashboard' } | { name: 'resume' } | { name: 'profile' } | { name: 'job'; id: number };
+type View =
+  | { name: 'dashboard' }
+  | { name: 'resume' }
+  | { name: 'profile' }
+  | { name: 'searches' }
+  | { name: 'job'; id: number };
 
 interface Toast { id: number; message: string; }
 
@@ -70,6 +76,11 @@ export function App() {
           Applications
         </a>
         <a href="#" className="jh-nav__link"
+          aria-current={view.name === 'searches' ? 'page' : undefined}
+          onClick={navigate({ name: 'searches' })}>
+          Searches
+        </a>
+        <a href="#" className="jh-nav__link"
           aria-current={view.name === 'resume' ? 'page' : undefined}
           onClick={navigate({ name: 'resume' })}>
           Resume
@@ -89,6 +100,7 @@ export function App() {
         )}
         {view.name === 'resume' && <ResumeEditor />}
         {view.name === 'profile' && <Profile />}
+        {view.name === 'searches' && <Searches onToast={showToast} />}
         {view.name === 'job' && (
           <JobDetail jobId={view.id} onBack={() => setView({ name: 'dashboard' })} />
         )}

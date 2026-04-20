@@ -1,7 +1,7 @@
 import type { Database } from 'better-sqlite3';
 import { SCHEMA_SQL } from './schema';
 
-const CURRENT_VERSION = 4;
+const CURRENT_VERSION = 5;
 
 const MIGRATIONS: Record<number, (db: Database) => void> = {
   2: (db) => {
@@ -54,6 +54,35 @@ const MIGRATIONS: Record<number, (db: Database) => void> = {
       )`);
     } catch (e: any) {
       if (!String(e.message).includes('already exists')) throw e;
+    }
+  },
+  5: (db) => {
+    const stmts = [
+      `CREATE TABLE IF NOT EXISTS searches (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL REFERENCES users(id),
+        name TEXT NOT NULL,
+        filters_json TEXT NOT NULL,
+        created_at INTEGER NOT NULL DEFAULT (strftime('%s','now')),
+        last_run_at INTEGER
+      )`,
+      `CREATE TABLE IF NOT EXISTS search_matches (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        search_id INTEGER NOT NULL REFERENCES searches(id) ON DELETE CASCADE,
+        ats TEXT NOT NULL,
+        company_slug TEXT NOT NULL,
+        external_id TEXT NOT NULL,
+        job_id INTEGER NOT NULL REFERENCES jobs(id),
+        matched_at INTEGER NOT NULL DEFAULT (strftime('%s','now')),
+        UNIQUE(search_id, ats, company_slug, external_id)
+      )`,
+      `CREATE INDEX IF NOT EXISTS idx_search_matches_ext
+        ON search_matches(ats, company_slug, external_id)`,
+    ];
+    for (const stmt of stmts) {
+      try { db.exec(stmt); } catch (e: any) {
+        if (!String(e.message).includes('already exists')) throw e;
+      }
     }
   },
 };

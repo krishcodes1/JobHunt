@@ -1,0 +1,41 @@
+{
+  "jobs": [
+    {
+      "id": 4567890,
+      "title": "Software Engineer Intern, Summer 2026",
+      "location": { "name": "New York, NY" },
+      "absolute_url": "https://boards.greenhouse.io/acme/jobs/4567890",
+      "updated_at": "2026-04-18T15:32:00Z",
+      "content": "<p>We are looking for a <strong>Software Engineer Intern</strong> to join our team.</p><ul><li>TypeScript</li><li>React</li></ul><p>Apply now!</p>"
+    },
+    {
+      "id": 4567891,
+      "title": "Senior Software Engineer, Platform",
+      "location": { "name": "Remote - United States" },
+      "absolute_url": "https://boards.greenhouse.io/acme/jobs/4567891",
+      "updated_at": "2026-04-10T09:12:00Z",
+      "content": "<p>Senior role on our platform team.</p>"
+    },
+    {
+      "id": 4567892,
+      "title": "Marketing Manager",
+      "location": { "name": "San Francisco, CA" },
+      "absolute_url": "https://boards.greenhouse.io/acme/jobs/4567892",
+      "updated_at": "2026-03-15T12:00:00Z",
+      "content": "<p>Own our marketing funnel.</p>"
+    },
+    {
+      "id": 4567893,
+      "title": "Data Scientist",
+      "location": null,
+      "absolute_url": "https://boards.greenhouse.io/acme/jobs/4567893",
+      "content": "<p>Location TBD.</p>"
+    },
+    {
+      "id": 4567894,
+      "title": "",
+      "location": { "name": "Austin, TX" },
+      "absolute_url": "https://boards.greenhouse.io/acme/jobs/4567894"
+    }
+  ]
+}

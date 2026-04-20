@@ -66,5 +66,28 @@ CREATE TABLE IF NOT EXISTS site_credentials (
   UNIQUE(domain, email)
 );
 
+CREATE TABLE IF NOT EXISTS searches (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  name TEXT NOT NULL,
+  filters_json TEXT NOT NULL,
+  created_at INTEGER NOT NULL DEFAULT (strftime('%s','now')),
+  last_run_at INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS search_matches (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  search_id INTEGER NOT NULL REFERENCES searches(id) ON DELETE CASCADE,
+  ats TEXT NOT NULL,
+  company_slug TEXT NOT NULL,
+  external_id TEXT NOT NULL,
+  job_id INTEGER NOT NULL REFERENCES jobs(id),
+  matched_at INTEGER NOT NULL DEFAULT (strftime('%s','now')),
+  UNIQUE(search_id, ats, company_slug, external_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_search_matches_ext
+  ON search_matches(ats, company_slug, external_id);
+
 CREATE TABLE IF NOT EXISTS schema_version (version INTEGER PRIMARY KEY);
 `;
