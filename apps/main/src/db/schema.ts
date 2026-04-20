@@ -41,6 +41,9 @@ CREATE TABLE IF NOT EXISTS jobs (
   jd_text TEXT,
   source TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'queued',
+  pipeline_state TEXT NOT NULL DEFAULT 'applied',
+  pipeline_notes TEXT NOT NULL DEFAULT '',
+  pipeline_updated_at INTEGER,
   created_at INTEGER NOT NULL DEFAULT (strftime('%s','now'))
 );
 
