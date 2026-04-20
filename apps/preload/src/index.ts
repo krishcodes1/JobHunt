@@ -7,6 +7,10 @@ const api = {
     save: (data: { base_md: string; all_skills_md: string }) => ipcRenderer.invoke('resume:save', data),
     importFromFile: () => ipcRenderer.invoke('resume:importFromFile'),
   },
+  profile: {
+    get: () => ipcRenderer.invoke('profile:get'),
+    save: (patch: Record<string, string>) => ipcRenderer.invoke('profile:save', patch),
+  },
   job: {
     list: () => ipcRenderer.invoke('job:list'),
     apply: (url: string) => ipcRenderer.invoke('job:apply', { url }),

@@ -1,9 +1,30 @@
+export interface UserProfile {
+  id: number;
+  name: string;
+  email: string;
+  phone: string;
+  location: string;
+  linkedin_url: string;
+  github_url: string;
+  portfolio_url: string;
+  work_auth_status: string;
+  needs_sponsorship: string;
+  preferred_start: string;
+  willing_to_relocate: string;
+  pronouns: string;
+  created_at: number;
+}
+
 interface JobHuntApi {
   ping: () => Promise<string>;
   resume: {
     get: () => Promise<{ id: number; user_id: number; base_md: string; all_skills_md: string; created_at: number } | null>;
     save: (data: { base_md: string; all_skills_md: string }) => Promise<number>;
     importFromFile: () => Promise<{ base_md: string; all_skills_md: string; filePath: string } | null>;
+  };
+  profile: {
+    get: () => Promise<UserProfile | null>;
+    save: (patch: Partial<UserProfile>) => Promise<UserProfile | null>;
   };
   job: {
     list: () => Promise<import('./types').Job[]>;

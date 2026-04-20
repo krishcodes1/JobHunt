@@ -38,6 +38,20 @@ export function registerIpcHandlers(): void {
     return importFromFile(session, { window: sender });
   }));
 
+  ipcMain.handle('profile:get', wrapHandler('profile:get', async () => {
+    const db = getDb();
+    const { UsersRepo } = await import('./db/repositories/users');
+    return new UsersRepo(db).getById(1) ?? null;
+  }));
+
+  ipcMain.handle('profile:save', wrapHandler('profile:save', async (_e, patch: Record<string, string>) => {
+    const db = getDb();
+    const { UsersRepo } = await import('./db/repositories/users');
+    const repo = new UsersRepo(db);
+    repo.updateProfile(1, patch);
+    return repo.getById(1) ?? null;
+  }));
+
   ipcMain.handle('job:list', wrapHandler('job:list', async () => {
     const db = getDb();
     return new JobsRepo(db).listByUser(1);
