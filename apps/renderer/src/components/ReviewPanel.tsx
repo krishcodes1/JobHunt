@@ -187,7 +187,15 @@ export function ReviewPanel({ application, onSubmitted }: Props) {
       {result && 'error' in result && (
         <div className="jh-banner jh-banner--error" role="alert" style={{ marginTop: 'var(--jh-s-4)' }}>
           <span className="jh-banner__icon"><Icon.Warning /></span>
-          <span>{result.error}</span>
+          <span className="jh-banner__body">{result.error}</span>
+          <button
+            type="button"
+            className="jh-banner__dismiss"
+            aria-label="Dismiss error"
+            onClick={() => setResult(null)}
+          >
+            <Icon.Close size={14} />
+          </button>
         </div>
       )}
     </section>

@@ -67,7 +67,15 @@ export function ResumeEditor() {
       {error && (
         <div className="jh-banner jh-banner--error" role="alert">
           <span className="jh-banner__icon"><Icon.Warning /></span>
-          <span>{error}</span>
+          <span className="jh-banner__body">{error}</span>
+          <button
+            type="button"
+            className="jh-banner__dismiss"
+            aria-label="Dismiss error"
+            onClick={() => setError(null)}
+          >
+            <Icon.Close size={14} />
+          </button>
         </div>
       )}
 
@@ -89,11 +97,13 @@ export function ResumeEditor() {
       </section>
 
       <section className="jh-section">
-        <div className="jh-section__title">Base resume</div>
+        <div className="jh-section__title">
+          Base resume <span className="jh-required" aria-hidden="true">*</span>
+        </div>
         <p className="jh-section__hint">
-          Markdown. Use <code>#</code> for your name, <code>##</code> for sections
-          (<code>Experience</code>, <code>Projects</code>, <code>Skills</code>),
-          and <code>-</code> for bullet points.
+          Required before you can apply to anything. Markdown — use <code>#</code> for
+          your name, <code>##</code> for sections (<code>Experience</code>,{' '}
+          <code>Projects</code>, <code>Skills</code>), and <code>-</code> for bullet points.
         </p>
         <div className="jh-md-editor">
           <MarkdownEditor value={baseMd} onChange={setBaseMd} height={440} />
