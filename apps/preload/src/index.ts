@@ -14,6 +14,8 @@ const api = {
   job: {
     list: () => ipcRenderer.invoke('job:list'),
     apply: (url: string) => ipcRenderer.invoke('job:apply', { url }),
+    updatePipeline: (args: { job_id: number; state: string; notes: string }) =>
+      ipcRenderer.invoke('job:updatePipeline', args),
   },
   application: {
     getByJob: (job_id: number) => ipcRenderer.invoke('application:getByJob', { job_id }),

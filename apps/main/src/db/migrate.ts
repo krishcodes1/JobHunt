@@ -1,7 +1,7 @@
 import type { Database } from 'better-sqlite3';
 import { SCHEMA_SQL } from './schema';
 
-const CURRENT_VERSION = 5;
+const CURRENT_VERSION = 6;
 
 const MIGRATIONS: Record<number, (db: Database) => void> = {
   2: (db) => {
@@ -57,6 +57,7 @@ const MIGRATIONS: Record<number, (db: Database) => void> = {
     }
   },
   5: (db) => {
+    // Phase 2a — job discovery. Adds `searches` + `search_matches` tables.
     const stmts = [
       `CREATE TABLE IF NOT EXISTS searches (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -82,6 +83,23 @@ const MIGRATIONS: Record<number, (db: Database) => void> = {
     for (const stmt of stmts) {
       try { db.exec(stmt); } catch (e: any) {
         if (!String(e.message).includes('already exists')) throw e;
+      }
+    }
+  },
+  6: (db) => {
+    // Phase 3a — pipeline tracking. Three additive columns on `jobs`.
+    // Existing rows inherit the `applied` default, which matches our one
+    // automatic transition: set pipeline_state to 'applied' on first submit.
+    // `pipeline_updated_at` stays nullable so jobs that never moved keep a
+    // clear "never touched" signal for downstream UIs.
+    const alters = [
+      "ALTER TABLE jobs ADD COLUMN pipeline_state TEXT NOT NULL DEFAULT 'applied'",
+      "ALTER TABLE jobs ADD COLUMN pipeline_notes TEXT NOT NULL DEFAULT ''",
+      "ALTER TABLE jobs ADD COLUMN pipeline_updated_at INTEGER",
+    ];
+    for (const stmt of alters) {
+      try { db.exec(stmt); } catch (e: any) {
+        if (!String(e.message).includes('duplicate column name')) throw e;
       }
     }
   },

@@ -3,6 +3,7 @@ import { getDb } from './db/client';
 import { applyToJob } from './flows/apply-to-job';
 import { createSession } from './agent/session';
 import { JobsRepo } from './db/repositories/jobs';
+import { assertPipelineState } from './pipeline/states';
 import { ResumesRepo } from './db/repositories/resumes';
 import { ApplicationsRepo } from './db/repositories/applications';
 import { UsersRepo } from './db/repositories/users';
@@ -70,6 +71,19 @@ export function registerIpcHandlers(): void {
     const session = await createSession();
     return applyToJob({ db, session, user_id: 1, url });
   }));
+
+  ipcMain.handle('job:updatePipeline', wrapHandler('job:updatePipeline',
+    async (_e, args: { job_id: number; state: string; notes: string }) => {
+      const db = getDb();
+      const repo = new JobsRepo(db);
+      // Validate at the trust boundary — reject bad state strings from the
+      // renderer before they reach the DB's NOT NULL default.
+      const state = assertPipelineState(args.state);
+      const notes = typeof args.notes === 'string' ? args.notes : '';
+      repo.updatePipeline(args.job_id, { state, notes });
+      return repo.getById(args.job_id) ?? null;
+    }
+  ));
 
   ipcMain.handle('application:getByJob', wrapHandler('application:getByJob', async (_e, { job_id }: { job_id: number }) => {
     const db = getDb();

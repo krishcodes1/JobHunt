@@ -1,3 +1,5 @@
+import type { Job, PipelineState } from './types';
+
 export type Ats = 'greenhouse' | 'lever' | 'ashby';
 
 export interface TargetCompany {
@@ -75,8 +77,9 @@ interface JobHuntApi {
     save: (patch: Partial<UserProfile>) => Promise<UserProfile | null>;
   };
   job: {
-    list: () => Promise<import('./types').Job[]>;
+    list: () => Promise<Job[]>;
     apply: (url: string) => Promise<{ job_id: number; application_id: number; pdf_path: string; fabrication_flags: string[] }>;
+    updatePipeline: (args: { job_id: number; state: PipelineState; notes: string }) => Promise<Job | null>;
   };
   application: {
     getByJob: (job_id: number) => Promise<any>;

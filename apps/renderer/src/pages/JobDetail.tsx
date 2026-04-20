@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { api } from '../ipc';
 import { Icon } from '../components/Icon';
 import { ReviewPanel } from '../components/ReviewPanel';
+import { PipelineEditor } from '../components/PipelineEditor';
+import type { PipelineState } from '../types';
 
 type LoadState = 'loading' | 'ready' | 'empty' | 'error';
 
@@ -136,6 +138,28 @@ export function JobDetail(props: { jobId: number; onBack: () => void }) {
           <Icon.ExternalLink /> Open PDF
         </button>
       </div>
+
+      {job && (
+        <PipelineEditor
+          jobId={job.id}
+          initialState={(job.pipeline_state ?? 'applied') as PipelineState}
+          initialNotes={job.pipeline_notes ?? ''}
+          initialUpdatedAt={job.pipeline_updated_at ?? null}
+          onSaved={(next) => {
+            // Keep the `data` snapshot in sync so the header/pill stays fresh
+            // without a full refetch round-trip.
+            setData((d: any) => d ? {
+              ...d,
+              job: {
+                ...d.job,
+                pipeline_state: next.state,
+                pipeline_notes: next.notes,
+                pipeline_updated_at: next.updated_at,
+              },
+            } : d);
+          }}
+        />
+      )}
 
       <section className="jh-section">
         <div className="jh-section__title">Tailored resume</div>

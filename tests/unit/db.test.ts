@@ -95,7 +95,7 @@ describe('db schema + jobs repo', () => {
     expect(names).toContain('apply_form_url');
 
     const ver = v1db.prepare('SELECT version FROM schema_version').get() as { version: number };
-    expect(ver.version).toBe(5);
+    expect(ver.version).toBe(6);
   });
 
   it('migrates a v2 database to v3 by adding standard-question columns', () => {
@@ -128,7 +128,7 @@ describe('db schema + jobs repo', () => {
     expect(u.felony_conviction).toBe('');
     expect(u.desired_salary).toBe('');
     const ver = v2db.prepare('SELECT version FROM schema_version').get() as { version: number };
-    expect(ver.version).toBe(5);
+    expect(ver.version).toBe(6);
   });
 
   it('migrates a v3 database to v4 by adding site_credentials table', () => {
@@ -149,12 +149,131 @@ describe('db schema + jobs repo', () => {
     expect(cols.map(c => c.name)).toEqual(expect.arrayContaining(['id', 'domain', 'email', 'created_at']));
 
     const ver = v3db.prepare('SELECT version FROM schema_version').get() as { version: number };
-    expect(ver.version).toBe(5);
+    expect(ver.version).toBe(6);
   });
 
   it('runMigrations is idempotent (running twice is safe)', () => {
     runMigrations(db); // already ran in beforeEach; run again
     const ver = db.prepare('SELECT version FROM schema_version').get() as { version: number };
-    expect(ver.version).toBe(5);
+    expect(ver.version).toBe(6);
+  });
+
+  it('v6 fresh-DB schema exposes pipeline columns with sensible defaults', () => {
+    // A brand-new v6 DB — the beforeEach already ran migrations.
+    const id = new JobsRepo(db).insert({ user_id: 1, url: 'https://x.com/v6-default', source: 'paste' });
+    const job = new JobsRepo(db).getById(id);
+    expect(job?.pipeline_state).toBe('applied');
+    expect(job?.pipeline_notes).toBe('');
+    // Unset until the user or an auto-transition touches it.
+    expect(job?.pipeline_updated_at).toBeNull();
+  });
+
+  it('migrates a v5 database to v6 by adding pipeline columns to jobs', () => {
+    const v5db = new Database(':memory:');
+    // Simulate a pre-3a database that landed at v5 (Phase 1c server refactor).
+    // The v5 migration is a no-op in this repo — Phase 3a skips straight to
+    // v6 for the pipeline columns.
+    v5db.exec(`
+      CREATE TABLE users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        email TEXT NOT NULL UNIQUE,
+        created_at INTEGER NOT NULL DEFAULT (strftime('%s','now'))
+      );
+      CREATE TABLE jobs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        url TEXT NOT NULL,
+        title TEXT, company TEXT, jd_text TEXT,
+        source TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'queued',
+        created_at INTEGER NOT NULL DEFAULT (strftime('%s','now'))
+      );
+      CREATE TABLE schema_version (version INTEGER PRIMARY KEY);
+      INSERT INTO schema_version (version) VALUES (5);
+      INSERT INTO users (id, name, email) VALUES (1, 'Existing', 'existing@x');
+      INSERT INTO jobs (id, user_id, url, source) VALUES (10, 1, 'https://legacy.example.com/job/1', 'paste');
+    `);
+
+    runMigrations(v5db);
+
+    // New columns exist …
+    const cols = v5db.prepare(`PRAGMA table_info(jobs)`).all() as Array<{ name: string }>;
+    const names = cols.map(c => c.name);
+    expect(names).toContain('pipeline_state');
+    expect(names).toContain('pipeline_notes');
+    expect(names).toContain('pipeline_updated_at');
+
+    // … and existing rows carry the default values cleanly.
+    const row = v5db.prepare(
+      `SELECT pipeline_state, pipeline_notes, pipeline_updated_at FROM jobs WHERE id = 10`
+    ).get() as any;
+    expect(row.pipeline_state).toBe('applied');
+    expect(row.pipeline_notes).toBe('');
+    expect(row.pipeline_updated_at).toBeNull();
+
+    const ver = v5db.prepare('SELECT version FROM schema_version').get() as { version: number };
+    expect(ver.version).toBe(6);
+  });
+
+  it('v6 migration is idempotent (re-running against a v6 DB does not throw)', () => {
+    // beforeEach already put `db` at v6.
+    expect(() => runMigrations(db)).not.toThrow();
+    expect(() => runMigrations(db)).not.toThrow();
+  });
+
+  it('updatePipeline writes state, notes, and bumps pipeline_updated_at', () => {
+    const repo = new JobsRepo(db);
+    const id = repo.insert({ user_id: 1, url: 'https://x.com/pipeline-1', source: 'paste' });
+
+    // Fresh row: default state, empty notes, never touched.
+    const before = repo.getById(id);
+    expect(before?.pipeline_state).toBe('applied');
+    expect(before?.pipeline_notes).toBe('');
+    expect(before?.pipeline_updated_at).toBeNull();
+
+    repo.updatePipeline(id, { state: 'phone_screen', notes: 'Recruiter Jane, Tue 10am.' });
+
+    const after = repo.getById(id);
+    expect(after?.pipeline_state).toBe('phone_screen');
+    expect(after?.pipeline_notes).toBe('Recruiter Jane, Tue 10am.');
+    // Populated with an epoch-second timestamp — just verify it's numeric
+    // and recent enough that we know the UPDATE ran.
+    expect(typeof after?.pipeline_updated_at).toBe('number');
+    const nowSec = Math.floor(Date.now() / 1000);
+    expect(Math.abs((after?.pipeline_updated_at ?? 0) - nowSec)).toBeLessThan(5);
+  });
+
+  it('updatePipeline overwrites prior notes on subsequent calls', () => {
+    const repo = new JobsRepo(db);
+    const id = repo.insert({ user_id: 1, url: 'https://x.com/pipeline-2', source: 'paste' });
+
+    repo.updatePipeline(id, { state: 'response', notes: 'first note' });
+    repo.updatePipeline(id, { state: 'onsite',   notes: 'second note' });
+
+    const after = repo.getById(id);
+    expect(after?.pipeline_state).toBe('onsite');
+    expect(after?.pipeline_notes).toBe('second note');
+  });
+
+  it('updatePipeline rejects non-canonical pipeline states', () => {
+    const repo = new JobsRepo(db);
+    const id = repo.insert({ user_id: 1, url: 'https://x.com/pipeline-3', source: 'paste' });
+    expect(() => repo.updatePipeline(id, { state: 'accepted' as any, notes: '' }))
+      .toThrow(/Invalid pipeline_state/);
+    // DB unchanged — the default sticks.
+    expect(repo.getById(id)?.pipeline_state).toBe('applied');
+  });
+
+  it('jobs list query returns the pipeline columns in expected shape', () => {
+    const repo = new JobsRepo(db);
+    repo.insert({ user_id: 1, url: 'https://x.com/list-1', source: 'paste' });
+    const jobs = repo.listByUser(1);
+    expect(jobs.length).toBeGreaterThan(0);
+    for (const j of jobs) {
+      expect(j.pipeline_state).toBe('applied');
+      expect(j.pipeline_notes).toBe('');
+      expect(j.pipeline_updated_at).toBeNull();
+    }
   });
 });
