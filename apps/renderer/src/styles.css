@@ -328,17 +328,25 @@ code { font-family: var(--jh-font-mono); font-size: 0.92em; }
 
 /* Back-link style button */
 .jh-back {
-  display: inline-flex; align-items: center; gap: var(--jh-s-1);
+  display: inline-flex; align-items: center; gap: 6px;
   background: none; border: none;
   color: var(--jh-text-muted);
   font-size: 13px; font-weight: 500;
+  letter-spacing: -0.005em;
   cursor: pointer;
-  padding: 6px 8px;
-  margin: 0 0 var(--jh-s-4) -8px;
+  padding: 6px 10px;
+  margin: 0 0 var(--jh-s-4) -10px;
   border-radius: var(--jh-r-sm);
-  transition: color var(--jh-t-fast) var(--jh-ease), background var(--jh-t-fast) var(--jh-ease);
+  transition: color var(--jh-t-fast) var(--jh-ease), background var(--jh-t-fast) var(--jh-ease), transform var(--jh-t-fast) var(--jh-ease);
 }
-.jh-back:hover { color: var(--jh-text); background: var(--jh-surface-muted); }
+.jh-back:hover {
+  color: var(--jh-text);
+  background: var(--jh-surface-muted);
+}
+.jh-back:hover svg { transform: translateX(-2px); }
+.jh-back svg {
+  transition: transform var(--jh-t-fast) var(--jh-ease);
+}
 
 /* =========================================================================
    Pills / status tags
@@ -603,13 +611,16 @@ code { font-family: var(--jh-font-mono); font-size: 0.92em; }
 
 .jh-save-row {
   display: flex; align-items: center; gap: var(--jh-s-3);
-  margin-top: var(--jh-s-6);
+  margin-top: var(--jh-s-8);
+  padding-top: var(--jh-s-5);
+  border-top: 1px solid var(--jh-border);
 }
 .jh-saved-indicator {
   display: inline-flex; align-items: center; gap: 6px;
   color: var(--jh-success);
   font-size: 13px;
   font-weight: 500;
+  letter-spacing: -0.005em;
   animation: jh-fade-in 220ms var(--jh-ease);
 }
 @keyframes jh-fade-in {
