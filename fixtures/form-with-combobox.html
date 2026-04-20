@@ -1,0 +1,41 @@
+<!doctype html>
+<html>
+<head><title>Apply — Greenhouse combobox (pre-submit)</title>
+<style>
+  /* Minimal CSS so the opener element is clickable / visible in the
+     headless browser. The listbox is also rendered up front so the scanner
+     can snapshot options without actually opening a menu. */
+  body { font-family: sans-serif; padding: 20px; }
+  .select__container { border: 1px solid #ccc; padding: 6px; cursor: pointer; }
+  [role="combobox"] { display: block; min-height: 32px; min-width: 200px; padding: 4px 8px; background: #fafafa; }
+  .listbox { border: 1px solid #eee; margin-top: 4px; padding: 4px; background: white; }
+  .listbox > [role="option"] { padding: 4px 8px; cursor: pointer; }
+  .listbox > [role="option"]:hover { background: #f4f4f4; }
+</style>
+</head>
+<body>
+<form id="apply">
+  <label for="first_name">First name</label>
+  <input id="first_name" name="first_name" type="text">
+
+  <!--
+    Greenhouse-style combobox with the listbox rendered up front so the
+    extractor (pure-HTML variant) can scrape options, AND so the write-side
+    can click a [role="option"] child without waiting for JS to mount one.
+  -->
+  <div class="field select__container">
+    <label id="sponsor_label" for="rs-sponsor">Will you now or in the future require sponsorship?</label>
+    <div role="combobox" id="rs-sponsor" aria-haspopup="listbox" aria-expanded="true" aria-labelledby="sponsor_label">
+      <div class="select__value-container"></div>
+    </div>
+    <input type="hidden" name="sponsor_needed" value="">
+    <div class="listbox" role="listbox">
+      <div role="option">Yes</div>
+      <div role="option">No</div>
+    </div>
+  </div>
+
+  <button type="submit" id="submit-btn">Submit application</button>
+</form>
+</body>
+</html>

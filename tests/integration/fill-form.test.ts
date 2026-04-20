@@ -96,3 +96,52 @@ test('fillForm tolerates code-fence-wrapped JSON from Claude', async () => {
   await context.close();
   await browser.close();
 });
+
+test('fillForm clicks a combobox option (Greenhouse-style react-select)', async () => {
+  const browser = await chromium.launch({ headless: true });
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const comboboxFixture = 'file://' + path.resolve(__dirname, '../../fixtures/form-with-combobox.html');
+  await page.goto(comboboxFixture);
+
+  // Script Claude to pick "No" for the sponsorship combobox. The selector
+  // must match what the scanner produces; combobox.primary selector is
+  // the hidden input's [name="…"] since it's what posts, so Claude gets
+  // that selector from FORM_FIELDS.
+  const scripted = JSON.stringify({
+    fills: [
+      { selector: '#first_name', value: 'Kris' },
+      { selector: '[name="sponsor_needed"]', value: 'No' },
+    ],
+    skip: [],
+    submitButtonSelector: '#submit-btn',
+  });
+  const session = new FakeAgentSession(scripted);
+
+  const out = await fillForm(session, {
+    browserPage: page,
+    user: {
+      id: 1, name: 'Kris', email: 'k@x',
+      phone: '', location: '', linkedin_url: '', github_url: '',
+      portfolio_url: '', work_auth_status: 'citizen', needs_sponsorship: 'no',
+      preferred_start: '', willing_to_relocate: '', pronouns: '',
+      created_at: 0,
+    },
+    resumeMd: '', tailoredPdfPath: '/tmp/x.pdf',
+    jobTitle: 'SWE', jobCompany: 'Acme', jdText: '',
+  });
+
+  // Native text input landed normally.
+  await expect(page.locator('#first_name')).toHaveValue('Kris');
+
+  // The combobox write-path clicks an option (doesn't type) — we verify via
+  // out.filled: the per-widget dispatcher records the combobox entry with
+  // the matched option value. If the click had silently failed, the entry
+  // would land in out.unfilled with a fill_failed reason.
+  const comboFilled = out.filled.find(f => f.selector === '[name="sponsor_needed"]');
+  expect(comboFilled).toBeDefined();
+  expect(comboFilled?.value).toBe('No');
+
+  await context.close();
+  await browser.close();
+});

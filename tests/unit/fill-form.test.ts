@@ -281,4 +281,95 @@ describe('buildFillFormPrompt', () => {
     expect(prompt).toContain('profile.current_employer');
     expect(prompt).toContain('profile.notice_period');
   });
+
+  it('surfaces combobox field + its options in FORM_FIELDS so Claude can pick', () => {
+    // This mirrors the real Greenhouse pattern: every "Yes/No" question
+    // renders as a combobox, not a native <select>. The prompt must
+    // expose the field type AND its options so Claude has something to
+    // match against; otherwise it'll fall back to typing into a search
+    // input that does nothing.
+    const combobox: FormField = {
+      name: 'sponsor_needed',
+      label: 'Will you now or in the future require sponsorship?',
+      type: 'combobox',
+      selector: '[name="sponsor_needed"]',
+      comboboxOpener: '#react-select-2-input',
+      options: ['Yes', 'No'],
+    };
+    const prompt = buildFillFormPrompt(
+      { ...emptyProfile(), needs_sponsorship: 'no' },
+      'Engineer',
+      'Acme',
+      'Job description',
+      '# Resume',
+      [combobox],
+    );
+
+    // Type + options survive JSON serialization.
+    expect(prompt).toContain('"type": "combobox"');
+    expect(prompt).toContain('"Yes"');
+    expect(prompt).toContain('"No"');
+    expect(prompt).toContain('Will you now or in the future require sponsorship');
+    // The prompt body explains how to treat combobox options.
+    expect(prompt).toContain('combobox');
+    expect(prompt).toContain('DROPDOWN MATCHING');
+  });
+
+  it('surfaces radio group + its options in FORM_FIELDS', () => {
+    const radio: FormField = {
+      name: 'work_auth',
+      label: 'Are you legally authorized to work in the US?',
+      type: 'radio',
+      selector: '[name="work_auth"]',
+      options: ['Yes', 'No'],
+      optionSelectors: [
+        'input[type="radio"][name="work_auth"][value="yes"]',
+        'input[type="radio"][name="work_auth"][value="no"]',
+      ],
+    };
+    const prompt = buildFillFormPrompt(
+      { ...emptyProfile(), work_auth_status: 'citizen' },
+      'Engineer',
+      'Acme',
+      'Job description',
+      '# Resume',
+      [radio],
+    );
+    expect(prompt).toContain('"type": "radio"');
+    expect(prompt).toContain('Are you legally authorized to work');
+    // The per-option selectors are included so the payload is complete,
+    // even though Claude doesn't use them directly — the caller does.
+    expect(prompt).toContain('input[type=\\"radio\\"][name=\\"work_auth\\"][value=\\"yes\\"]');
+  });
+
+  it('surfaces phone_intl with phoneInputSelector and countrySelector', () => {
+    const phone: FormField = {
+      name: 'phone',
+      label: 'Phone',
+      type: 'phone_intl',
+      selector: '#phone',
+      phoneInputSelector: '#phone',
+      countrySelector: '.iti__selected-flag',
+    };
+    const prompt = buildFillFormPrompt(
+      { ...emptyProfile(), phone: '347-555-0100' },
+      'Engineer',
+      'Acme',
+      '',
+      '',
+      [phone],
+    );
+    expect(prompt).toContain('"type": "phone_intl"');
+    expect(prompt).toContain('"phoneInputSelector": "#phone"');
+    expect(prompt).toContain('"countrySelector": ".iti__selected-flag"');
+    // Prompt body describes phone_intl so Claude knows to emit just the number.
+    expect(prompt).toContain('phone_intl');
+  });
+
+  it('SYSTEM prompt carries the new FIELD TYPES section and the combobox-vs-select note', () => {
+    const prompt = buildFillFormPrompt(emptyProfile(), 'X', 'Y', '', '', []);
+    expect(prompt).toContain('FIELD TYPES');
+    expect(prompt).toContain('combobox: custom dropdown');
+    expect(prompt).toContain('CRITICAL — combobox vs select');
+  });
 });
