@@ -65,12 +65,34 @@ export interface UserProfile {
   created_at: number;
 }
 
+export interface EnrichSuggestion {
+  id: string;
+  kind: 'section' | 'bullet';
+  targetSection: 'Projects' | 'Experience' | 'Education' | 'Skills';
+  insertionMode: 'append' | 'merge';
+  markdown: string;
+  sourceRef: string;
+}
+
+export interface EnrichFragment {
+  suggestions: EnrichSuggestion[];
+  sourceText: string;
+}
+
 interface JobHuntApi {
   ping: () => Promise<string>;
   resume: {
     get: () => Promise<{ id: number; user_id: number; base_md: string; all_skills_md: string; created_at: number } | null>;
     save: (data: { base_md: string; all_skills_md: string }) => Promise<number>;
     importFromFile: () => Promise<{ base_md: string; all_skills_md: string; filePath: string } | null>;
+  };
+  enrich: {
+    fromGithub: (username: string, token?: string | null) => Promise<EnrichFragment>;
+    merge: (args: {
+      base_md: string;
+      suggestions: EnrichSuggestion[];
+      accepted_ids: string[];
+    }) => Promise<{ merged_md: string; applied: EnrichSuggestion[] }>;
   };
   profile: {
     get: () => Promise<UserProfile | null>;

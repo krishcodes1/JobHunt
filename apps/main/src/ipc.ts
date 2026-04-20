@@ -21,6 +21,9 @@ import {
 import { SearchMatchesRepo } from './db/repositories/search-matches';
 import { runSearch } from './discovery/scheduler';
 import { companyResearch } from './research/composite';
+import { enrichFromGitHub } from './enrich/github';
+import { mergeFragment } from './enrich/merge';
+import type { Suggestion } from './enrich/types';
 
 function wrapHandler<T extends unknown[], R>(name: string, fn: (...args: T) => Promise<R>) {
   return async (...args: T): Promise<R> => {
@@ -51,6 +54,19 @@ export function registerIpcHandlers(): void {
     const sender = BrowserWindow.fromWebContents(e.sender) ?? undefined;
     return importFromFile(session, { window: sender });
   }));
+
+  ipcMain.handle('enrich:fromGithub', wrapHandler('enrich:fromGithub',
+    async (_e, { username, token }: { username: string; token?: string | null }) => {
+      const session = await createSession();
+      return enrichFromGitHub(session, username, { token });
+    }
+  ));
+
+  ipcMain.handle('enrich:merge', wrapHandler('enrich:merge',
+    async (_e, args: { base_md: string; suggestions: Suggestion[]; accepted_ids: string[] }) => {
+      return mergeFragment(args.base_md, args.suggestions, args.accepted_ids);
+    }
+  ));
 
   ipcMain.handle('profile:get', wrapHandler('profile:get', async () => {
     const db = getDb();

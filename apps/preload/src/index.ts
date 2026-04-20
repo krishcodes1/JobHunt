@@ -7,6 +7,22 @@ const api = {
     save: (data: { base_md: string; all_skills_md: string }) => ipcRenderer.invoke('resume:save', data),
     importFromFile: () => ipcRenderer.invoke('resume:importFromFile'),
   },
+  enrich: {
+    fromGithub: (username: string, token?: string | null) =>
+      ipcRenderer.invoke('enrich:fromGithub', { username, token }),
+    merge: (args: {
+      base_md: string;
+      suggestions: Array<{
+        id: string;
+        kind: 'section' | 'bullet';
+        targetSection: 'Projects' | 'Experience' | 'Education' | 'Skills';
+        insertionMode: 'append' | 'merge';
+        markdown: string;
+        sourceRef: string;
+      }>;
+      accepted_ids: string[];
+    }) => ipcRenderer.invoke('enrich:merge', args),
+  },
   profile: {
     get: () => ipcRenderer.invoke('profile:get'),
     save: (patch: Record<string, string>) => ipcRenderer.invoke('profile:save', patch),

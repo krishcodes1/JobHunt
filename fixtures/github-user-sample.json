@@ -1,0 +1,93 @@
+[
+  {
+    "name": "expense-tracker",
+    "full_name": "kris/expense-tracker",
+    "description": "Personal finance tracker built with SwiftUI and Core Data.",
+    "html_url": "https://github.com/kris/expense-tracker",
+    "fork": false,
+    "archived": false,
+    "private": false,
+    "language": "Swift",
+    "stargazers_count": 42,
+    "topics": ["swiftui", "finance", "ios"],
+    "owner": { "login": "kris" }
+  },
+  {
+    "name": "round-robin-scheduler",
+    "full_name": "kris/round-robin-scheduler",
+    "description": "CPU round-robin scheduler with adjustable quantum, in Python.",
+    "html_url": "https://github.com/kris/round-robin-scheduler",
+    "fork": false,
+    "archived": false,
+    "private": false,
+    "language": "Python",
+    "stargazers_count": 12,
+    "topics": ["os", "algorithms"],
+    "owner": { "login": "kris" }
+  },
+  {
+    "name": "credit-card-manager",
+    "full_name": "kris/credit-card-manager",
+    "description": "Credit card management CLI — tracks APR, balance, and due dates.",
+    "html_url": "https://github.com/kris/credit-card-manager",
+    "fork": false,
+    "archived": false,
+    "private": false,
+    "language": "TypeScript",
+    "stargazers_count": 7,
+    "topics": ["cli", "finance"],
+    "owner": { "login": "kris" }
+  },
+  {
+    "name": "awesome-forks-this-fork",
+    "full_name": "kris/awesome-forks-this-fork",
+    "description": "A fork I made of someone else's project.",
+    "html_url": "https://github.com/kris/awesome-forks-this-fork",
+    "fork": true,
+    "archived": false,
+    "private": false,
+    "language": "JavaScript",
+    "stargazers_count": 200,
+    "topics": [],
+    "owner": { "login": "kris" }
+  },
+  {
+    "name": "old-archived-repo",
+    "full_name": "kris/old-archived-repo",
+    "description": "Something from a long time ago.",
+    "html_url": "https://github.com/kris/old-archived-repo",
+    "fork": false,
+    "archived": true,
+    "private": false,
+    "language": "Ruby",
+    "stargazers_count": 999,
+    "topics": [],
+    "owner": { "login": "kris" }
+  },
+  {
+    "name": "nothing-here",
+    "full_name": "kris/nothing-here",
+    "description": "",
+    "html_url": "https://github.com/kris/nothing-here",
+    "fork": false,
+    "archived": false,
+    "private": false,
+    "language": null,
+    "stargazers_count": 0,
+    "topics": [],
+    "owner": { "login": "kris" }
+  },
+  {
+    "name": "plaid-integration",
+    "full_name": "kris/plaid-integration",
+    "description": "Testing the Plaid financial API for account aggregation.",
+    "html_url": "https://github.com/kris/plaid-integration",
+    "fork": false,
+    "archived": false,
+    "private": false,
+    "language": "Python",
+    "stargazers_count": 5,
+    "topics": ["plaid", "fintech"],
+    "owner": { "login": "kris" }
+  }
+]
