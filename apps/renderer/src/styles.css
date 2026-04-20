@@ -203,6 +203,9 @@ code { font-family: var(--jh-font-mono); font-size: 0.92em; }
 
 .jh-section { margin-top: var(--jh-s-10); }
 .jh-section + .jh-section { margin-top: var(--jh-s-10); }
+/* Tighten section rhythm inside form-dense pages (profile, resume) */
+.jh-page--dense .jh-section,
+.jh-page--dense .jh-section + .jh-section { margin-top: var(--jh-s-8); }
 .jh-section__title {
   font-size: 12px;
   font-weight: 600;
@@ -246,11 +249,20 @@ code { font-family: var(--jh-font-mono); font-size: 0.92em; }
   font-family: inherit;
   font-size: 14px;
   color: var(--jh-text);
+  font-feature-settings: var(--jh-font-features);
   transition: border-color var(--jh-t-fast) var(--jh-ease),
-              box-shadow var(--jh-t-fast) var(--jh-ease);
+              box-shadow var(--jh-t-fast) var(--jh-ease),
+              background var(--jh-t-fast) var(--jh-ease);
 }
-.jh-url-input { font-family: var(--jh-font-mono); }
+.jh-url-input {
+  font-family: var(--jh-font-mono);
+  letter-spacing: -0.005em;
+}
 .jh-input::placeholder, .jh-url-input::placeholder { color: var(--jh-text-subtle); }
+.jh-input:hover:not(:focus):not(:disabled),
+.jh-url-input:hover:not(:focus):not(:disabled) {
+  border-color: var(--jh-border-strong);
+}
 .jh-input:focus, .jh-url-input:focus {
   outline: none;
   border-color: var(--jh-accent);
@@ -757,18 +769,21 @@ code { font-family: var(--jh-font-mono); font-size: 0.92em; }
   align-items: center;
   justify-content: space-between;
   gap: var(--jh-s-4);
-  padding: var(--jh-s-4) var(--jh-s-5);
-  background: var(--jh-surface);
+  padding: var(--jh-s-5) var(--jh-s-5);
+  background: var(--jh-surface-raised);
   border: 1px dashed var(--jh-border-strong);
   border-radius: var(--jh-r-lg);
   margin-bottom: var(--jh-s-6);
+  transition: border-color var(--jh-t-fast) var(--jh-ease);
 }
+.jh-upload:hover { border-color: var(--jh-accent-border); }
 .jh-upload__body { flex: 1; min-width: 0; }
 .jh-upload__title {
   font-size: 14px;
   font-weight: 600;
   color: var(--jh-text);
-  margin: 0 0 2px;
+  letter-spacing: -0.008em;
+  margin: 0 0 3px;
 }
 .jh-upload__hint {
   font-size: 13px;
@@ -781,14 +796,15 @@ code { font-family: var(--jh-font-mono); font-size: 0.92em; }
    Profile form
    ========================================================================= */
 
-.jh-field { display: block; margin-bottom: var(--jh-s-3); }
+.jh-field { display: block; margin-bottom: var(--jh-s-4); }
 .jh-field:last-child { margin-bottom: 0; }
 .jh-field__label {
   display: block;
   font-size: 13px;
   font-weight: 500;
-  color: var(--jh-text-muted);
-  margin-bottom: 4px;
+  color: var(--jh-text);
+  margin-bottom: 6px;
+  letter-spacing: -0.005em;
 }
 .jh-required {
   color: var(--jh-error);
@@ -798,8 +814,11 @@ code { font-family: var(--jh-font-mono); font-size: 0.92em; }
 .jh-field-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: var(--jh-s-3);
+  gap: var(--jh-s-4);
+  margin-bottom: var(--jh-s-4);
 }
+.jh-field-grid:last-child { margin-bottom: 0; }
+.jh-field-grid .jh-field { margin-bottom: 0; }
 @media (max-width: 640px) {
   .jh-field-grid { grid-template-columns: 1fr; }
 }

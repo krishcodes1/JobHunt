@@ -46,7 +46,7 @@ export function Profile() {
   }
 
   return (
-    <div className="jh-page">
+    <div className="jh-page jh-page--dense">
       <header className="jh-page__header">
         <h1 className="jh-page__title">Your profile</h1>
         <p className="jh-page__subtitle">
