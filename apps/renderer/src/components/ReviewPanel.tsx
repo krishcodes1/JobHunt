@@ -138,7 +138,7 @@ export function ReviewPanel({ application, onSubmitted }: Props) {
 
         {application.screenshot_path && (
         <img
-          src={`file://${application.screenshot_path}`}
+          src={`jh-file://${application.screenshot_path}`}
           className="jh-apply-screenshot"
           alt="Filled application form"
         />
@@ -272,7 +272,7 @@ function SubmissionVerdictCard({ verdict }: { verdict: SubmissionVerdict }) {
         <div className="jh-verdict__shot">
           <div className="jh-section__title jh-verdict__shot-title">Post-submit screenshot</div>
           <img
-            src={`file://${verdict.post_submit_screenshot}`}
+            src={`jh-file://${verdict.post_submit_screenshot}`}
             className="jh-apply-screenshot"
             alt="The page JobHunt saw after clicking Submit"
           />
