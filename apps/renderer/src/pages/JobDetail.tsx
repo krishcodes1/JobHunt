@@ -108,8 +108,9 @@ export function JobDetail(props: { jobId: number; onBack: () => void }) {
           {job?.url && (
             <>
               <span aria-hidden="true">·</span>
-              <a href={job.url} title={job.url} onClick={e => e.preventDefault()}>
-                {job.url}
+              <a href={job.url} title={job.url} onClick={e => e.preventDefault()} className="jh-job-header__url">
+                <span>{job.url}</span>
+                <Icon.ArrowUpRight size={12} />
               </a>
             </>
           )}
