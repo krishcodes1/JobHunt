@@ -1,7 +1,62 @@
 import { describe, it, expect } from 'vitest';
-import { parseFormFieldsFromHtml, isCoverLetterField, markdownToPlainText } from '../../apps/main/src/agent/tools/fill-form';
+import {
+  parseFormFieldsFromHtml,
+  isCoverLetterField,
+  markdownToPlainText,
+  buildFillFormPrompt,
+  todayIsoDate,
+  type FormField,
+} from '../../apps/main/src/agent/tools/fill-form';
+import type { UserProfile } from '../../apps/main/src/db/repositories/users';
 import fs from 'node:fs';
 import path from 'node:path';
+
+/**
+ * Minimal UserProfile with all v10 fields defaulted to empty string,
+ * matching what fresh users look like in SQLite. Tests override the
+ * fields they care about via `{ ...emptyProfile(), foo: 'bar' }`.
+ */
+function emptyProfile(): UserProfile {
+  return {
+    id: 1,
+    name: '',
+    email: '',
+    phone: '',
+    location: '',
+    linkedin_url: '',
+    github_url: '',
+    portfolio_url: '',
+    work_auth_status: '',
+    needs_sponsorship: '',
+    preferred_start: '',
+    willing_to_relocate: '',
+    pronouns: '',
+    over_18: '',
+    felony_conviction: '',
+    background_check_consent: '',
+    drug_test_consent: '',
+    highest_education: '',
+    desired_salary: '',
+    years_experience: '',
+    how_heard: '',
+    start_date_flexibility: '',
+    start_date_specific: '',
+    currently_employed: '',
+    current_employer: '',
+    notice_period: '',
+    work_mode_preference: '',
+    salary_min: '',
+    salary_max: '',
+    salary_type: '',
+    travel_willingness: '',
+    availability_weekends: '',
+    availability_evenings: '',
+    overtime_willing: '',
+    has_drivers_license: '',
+    languages_spoken: '',
+    created_at: 0,
+  };
+}
 
 describe('parseFormFieldsFromHtml', () => {
   it('extracts labels, names, and types from a simple form', () => {
@@ -111,5 +166,119 @@ describe('markdownToPlainText', () => {
 
   it('collapses excessive blank lines', () => {
     expect(markdownToPlainText('a\n\n\n\nb')).toBe('a\n\nb');
+  });
+});
+
+describe('todayIsoDate', () => {
+  it('returns a YYYY-MM-DD date string', () => {
+    const today = todayIsoDate();
+    expect(today).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+});
+
+describe('buildFillFormPrompt', () => {
+  // Rather than testing Claude's date-math (that's the LLM's job), we verify
+  // the prompt we CONSTRUCT has everything the LLM needs: today's date in
+  // the header, FORM_FIELDS with the dated options passed through, and
+  // the profile JSON containing the v10 fields relevant to the scenario.
+  //
+  // The production fillForm() helper calls buildFillFormPrompt() directly,
+  // so any bug here is immediately load-bearing.
+
+  it('includes today\'s date in the prompt header so Claude can do date math', () => {
+    const today = '2026-04-20';
+    const prompt = buildFillFormPrompt(
+      emptyProfile(),
+      'Engineer',
+      'Acme',
+      'Job description',
+      '# Resume',
+      [],
+      today,
+    );
+    expect(prompt).toContain(`TODAY'S DATE (for date math): ${today}`);
+  });
+
+  it('passes through a dated-options dropdown when start_date_flexibility is two_weeks', () => {
+    // A Workday-style date dropdown. With today = 2026-04-20 and
+    // two_weeks offset (+14 days), the target date is 2026-05-04; the
+    // option closest to and >= target is "May 4, 2026".
+    const today = '2026-04-20';
+    const dateField: FormField = {
+      name: 'start_date',
+      label: 'When can you start?',
+      type: 'select',
+      selector: '#start-date',
+      required: true,
+      options: [
+        'Select a date',
+        'April 27, 2026',
+        'May 4, 2026',
+        'May 11, 2026',
+        'May 18, 2026',
+      ],
+    };
+    const profile: UserProfile = {
+      ...emptyProfile(),
+      start_date_flexibility: 'two_weeks',
+    };
+
+    const prompt = buildFillFormPrompt(
+      profile,
+      'Engineer',
+      'Acme',
+      'Job description',
+      '# Resume',
+      [dateField],
+      today,
+    );
+
+    // Prompt header is date-aware.
+    expect(prompt).toContain(`TODAY'S DATE (for date math): ${today}`);
+
+    // Every dated option made it into the FORM_FIELDS payload so Claude
+    // has parseable date text to work against.
+    for (const opt of dateField.options!) {
+      expect(prompt).toContain(opt);
+    }
+
+    // And the profile's start_date_flexibility value survived JSON
+    // serialization — this is what the prompt's CATEGORY 3 rule reads.
+    expect(prompt).toContain('"start_date_flexibility": "two_weeks"');
+
+    // The rule itself lives in the prompt body.
+    expect(prompt).toContain("'two_weeks'     → today + 14 days");
+  });
+
+  it('includes currently_employed + current_employer in the profile JSON', () => {
+    // When the profile says the candidate IS currently employed at Acme,
+    // Claude needs to see both fields in the serialized profile to answer
+    // "Are you currently employed?" / "Current employer" questions.
+    const profile: UserProfile = {
+      ...emptyProfile(),
+      currently_employed: 'yes',
+      current_employer: 'Acme',
+      notice_period: '2 weeks',
+    };
+
+    const prompt = buildFillFormPrompt(
+      profile,
+      'Engineer',
+      'NewCo',
+      'Job description',
+      '# Resume',
+      [],
+    );
+
+    // Profile JSON — all three fields present with correct values.
+    expect(prompt).toContain('"currently_employed": "yes"');
+    expect(prompt).toContain('"current_employer": "Acme"');
+    expect(prompt).toContain('"notice_period": "2 weeks"');
+
+    // Prompt body references these fields in the CATEGORY 4 rule.
+    expect(prompt).toContain('CATEGORY 4 — CURRENT EMPLOYMENT');
+    expect(prompt).toContain('profile.currently_employed');
+    expect(prompt).toContain('profile.current_employer');
+    expect(prompt).toContain('profile.notice_period');
   });
 });
