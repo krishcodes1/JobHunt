@@ -1,4 +1,4 @@
-export type PauseKind = 'login' | 'signup' | 'code';
+export type PauseKind = 'login' | 'signup' | 'code' | 'validation_fix';
 
 interface Waiter<T = unknown> {
   resolve: (val: T) => void;
