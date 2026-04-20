@@ -86,6 +86,8 @@ interface JobHuntApi {
     openPdf: (path: string) => Promise<string>;
     submit: (application_id: number, manual_fills?: Array<{ selector: string; value: string }>) =>
       Promise<{ ok: true; outcome: string }>;
+    updateCoverLetter: (args: { application_id: number; cover_letter_md: string }) =>
+      Promise<{ ok: true }>;
   };
   applyContinue: {
     provideLogin: (args: { application_id: number; email: string; password: string; remember: boolean }) => Promise<boolean>;

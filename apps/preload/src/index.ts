@@ -22,6 +22,8 @@ const api = {
     openPdf: (path: string) => ipcRenderer.invoke('application:openPdf', { path }),
     submit: (application_id: number, manual_fills?: Array<{ selector: string; value: string }>) =>
       ipcRenderer.invoke('application:submit', { application_id, manual_fills }),
+    updateCoverLetter: (args: { application_id: number; cover_letter_md: string }) =>
+      ipcRenderer.invoke('application:updateCoverLetter', args),
   },
   applyContinue: {
     provideLogin: (args: { application_id: number; email: string; password: string; remember: boolean }) =>

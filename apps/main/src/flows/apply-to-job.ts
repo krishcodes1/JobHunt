@@ -6,6 +6,7 @@ import { getBrowserContext, openPage } from '../browser/runner';
 import { renderResumePdf } from '../browser/pdf';
 import { extractJobFromDom } from '../agent/tools/read-page';
 import { tailorResume } from '../agent/tools/tailor-resume';
+import { draftCoverLetter } from '../agent/tools/draft-cover-letter';
 import { fillForm } from '../agent/tools/fill-form';
 import { classifyPage } from '../agent/tools/classify-page';
 import { handleLogin } from './handle-login';
@@ -95,11 +96,35 @@ export async function applyToJob(params: {
       await page.close().catch(() => { /* ignore */ });
       throw new Error('No resume on file. Save one in the Resume tab first.');
     }
-    const tailored = await tailorResume(session, {
-      base_md: resume.base_md,
-      all_skills_md: resume.all_skills_md,
-      jd_text: extracted.jd_text,
-    });
+    // Run tailor-resume and draft-cover-letter in parallel. The cover letter is
+    // a best-effort enhancement — if it fails (timeout, malformed response,
+    // profile missing), apply still succeeds with a null letter. Tailoring is
+    // the critical path and its failures still bubble up.
+    const userForLetter = users.getById(user_id);
+    const coverLetterPromise: Promise<{ md: string | null; flags: string[] }> =
+      userForLetter
+        ? draftCoverLetter(session, {
+            base_md: resume.base_md,
+            jd_text: extracted.jd_text,
+            job_title: extracted.title ?? '',
+            job_company: extracted.company ?? '',
+            user_profile: userForLetter,
+          })
+            .then(r => ({ md: r.letter_md, flags: r.fabrication.flagged }))
+            .catch(err => {
+              console.error('[apply-to-job] draft-cover-letter failed (non-fatal):', err);
+              return { md: null, flags: [] };
+            })
+        : Promise.resolve({ md: null, flags: [] });
+
+    const [tailored, coverLetter] = await Promise.all([
+      tailorResume(session, {
+        base_md: resume.base_md,
+        all_skills_md: resume.all_skills_md,
+        jd_text: extracted.jd_text,
+      }),
+      coverLetterPromise,
+    ]);
 
     // 4. Render PDF
     const pdfPath = path.join(params.pdfDir ?? defaultPdfDir(), `job-${job_id}.pdf`);
@@ -116,6 +141,10 @@ export async function applyToJob(params: {
       tailored_pdf_path: pdfPath,
       mode: 'review',
     });
+
+    if (coverLetter.md) {
+      apps.updateCoverLetter(application_id, coverLetter.md);
+    }
 
     // Classify the current page and dispatch to login / signup / code handlers
     // until we either reach an application form, hit an unrecoverable page, or
@@ -202,6 +231,7 @@ export async function applyToJob(params: {
         jobTitle: extracted.title,
         jobCompany: extracted.company,
         jdText: extracted.jd_text,
+        coverLetterMd: coverLetter.md,
       });
 
       const screenshotPath = path.join(userDataDir(), 'screenshots', `apply-${application_id}.png`);

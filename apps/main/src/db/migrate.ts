@@ -1,7 +1,7 @@
 import type { Database } from 'better-sqlite3';
 import { SCHEMA_SQL } from './schema';
 
-const CURRENT_VERSION = 7;
+const CURRENT_VERSION = 8;
 
 const MIGRATIONS: Record<number, (db: Database) => void> = {
   2: (db) => {
@@ -116,6 +116,14 @@ const MIGRATIONS: Record<number, (db: Database) => void> = {
       )`);
     } catch (e: any) {
       if (!String(e.message).includes('already exists')) throw e;
+    }
+  },
+  8: (db) => {
+    // Phase 6a — cover letters. Adds `cover_letter_md` column to applications.
+    try {
+      db.exec("ALTER TABLE applications ADD COLUMN cover_letter_md TEXT");
+    } catch (e: any) {
+      if (!String(e.message).includes('duplicate column name')) throw e;
     }
   },
 };

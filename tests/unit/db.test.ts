@@ -95,7 +95,7 @@ describe('db schema + jobs repo', () => {
     expect(names).toContain('apply_form_url');
 
     const ver = v1db.prepare('SELECT version FROM schema_version').get() as { version: number };
-    expect(ver.version).toBe(7);
+    expect(ver.version).toBe(8);
   });
 
   it('migrates a v2 database to v3 by adding standard-question columns', () => {
@@ -128,7 +128,7 @@ describe('db schema + jobs repo', () => {
     expect(u.felony_conviction).toBe('');
     expect(u.desired_salary).toBe('');
     const ver = v2db.prepare('SELECT version FROM schema_version').get() as { version: number };
-    expect(ver.version).toBe(7);
+    expect(ver.version).toBe(8);
   });
 
   it('migrates a v3 database to v4 by adding site_credentials table', () => {
@@ -149,7 +149,7 @@ describe('db schema + jobs repo', () => {
     expect(cols.map(c => c.name)).toEqual(expect.arrayContaining(['id', 'domain', 'email', 'created_at']));
 
     const ver = v3db.prepare('SELECT version FROM schema_version').get() as { version: number };
-    expect(ver.version).toBe(7);
+    expect(ver.version).toBe(8);
   });
 
   it('migrates a v6 database to v7 by adding company_research_cache table', () => {
@@ -184,13 +184,13 @@ describe('db schema + jobs repo', () => {
     ).toThrow(/UNIQUE/);
 
     const ver = v6db.prepare('SELECT version FROM schema_version').get() as { version: number };
-    expect(ver.version).toBe(7);
+    expect(ver.version).toBe(8);
   });
 
   it('runMigrations is idempotent (running twice is safe)', () => {
     runMigrations(db); // already ran in beforeEach; run again
     const ver = db.prepare('SELECT version FROM schema_version').get() as { version: number };
-    expect(ver.version).toBe(7);
+    expect(ver.version).toBe(8);
   });
 
   it('v6 fresh-DB schema exposes pipeline columns with sensible defaults', () => {
@@ -248,7 +248,7 @@ describe('db schema + jobs repo', () => {
     expect(row.pipeline_updated_at).toBeNull();
 
     const ver = v5db.prepare('SELECT version FROM schema_version').get() as { version: number };
-    expect(ver.version).toBe(7);
+    expect(ver.version).toBe(8);
   });
 
   it('v6 migration is idempotent (re-running against a v6 DB does not throw)', () => {
@@ -310,5 +310,43 @@ describe('db schema + jobs repo', () => {
       expect(j.pipeline_notes).toBe('');
       expect(j.pipeline_updated_at).toBeNull();
     }
+  });
+
+  it('v8 fresh-DB schema exposes cover_letter_md on applications', () => {
+    const cols = db.prepare(`PRAGMA table_info(applications)`).all() as Array<{ name: string }>;
+    expect(cols.map(c => c.name)).toContain('cover_letter_md');
+  });
+
+  it('migrates a v7 database to v8 by adding cover_letter_md to applications', () => {
+    const v7db = new Database(':memory:');
+    // Minimal v7 shape — applications without cover_letter_md.
+    v7db.exec(`
+      CREATE TABLE schema_version (version INTEGER PRIMARY KEY);
+      INSERT INTO schema_version (version) VALUES (7);
+      CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE);
+      CREATE TABLE resume_versions (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, base_md TEXT NOT NULL, all_skills_md TEXT NOT NULL DEFAULT '');
+      CREATE TABLE jobs (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, url TEXT NOT NULL, source TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'queued');
+      CREATE TABLE applications (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        job_id INTEGER NOT NULL,
+        resume_version_id INTEGER NOT NULL,
+        tailored_md TEXT NOT NULL,
+        tailored_pdf_path TEXT,
+        filled_fields_json TEXT,
+        screenshot_path TEXT,
+        apply_form_url TEXT,
+        mode TEXT NOT NULL,
+        outcome TEXT,
+        submitted_at INTEGER
+      );
+    `);
+
+    runMigrations(v7db);
+
+    const cols = v7db.prepare(`PRAGMA table_info(applications)`).all() as Array<{ name: string }>;
+    expect(cols.map(c => c.name)).toContain('cover_letter_md');
+
+    const ver = v7db.prepare('SELECT version FROM schema_version').get() as { version: number };
+    expect(ver.version).toBe(8);
   });
 });

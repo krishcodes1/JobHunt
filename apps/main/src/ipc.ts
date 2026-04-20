@@ -102,6 +102,14 @@ export function registerIpcHandlers(): void {
     return shell.openPath(path);
   }));
 
+  ipcMain.handle('application:updateCoverLetter', wrapHandler('application:updateCoverLetter',
+    async (_e, args: { application_id: number; cover_letter_md: string }) => {
+      const db = getDb();
+      new ApplicationsRepo(db).updateCoverLetter(args.application_id, args.cover_letter_md);
+      return { ok: true };
+    }
+  ));
+
   ipcMain.handle('application:submit', wrapHandler('application:submit',
     async (_e, args: { application_id: number; manual_fills?: Array<{ selector: string; value: string }> }) => {
       const db = getDb();

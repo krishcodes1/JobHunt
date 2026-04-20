@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { api } from '../ipc';
 import { Icon } from './Icon';
+import { CoverLetterCard } from './CoverLetterCard';
 
 interface FilledField { label: string; value: string; selector: string }
 interface UnfilledField { label: string; selector: string; reason: string }
@@ -22,6 +23,7 @@ interface Props {
     filled_fields_json: string | null;
     submitted_at: number | null;
     outcome: string | null;
+    cover_letter_md?: string | null;
   };
   onSubmitted: () => void;
 }
@@ -120,15 +122,21 @@ export function ReviewPanel({ application, onSubmitted }: Props) {
   }
 
   return (
-    <section className="jh-section">
-      <div className="jh-section__title">Review &amp; submit</div>
-      <p className="jh-section__hint">
-        JobHunt filled the fields below in a kept-alive Chromium page. Review the
-        screenshot, fill any remaining open-ended questions, then click submit.
-        The actual Submit click happens on the live application form.
-      </p>
+    <>
+      <CoverLetterCard
+        applicationId={application.id}
+        initialMd={application.cover_letter_md ?? null}
+      />
 
-      {application.screenshot_path && (
+      <section className="jh-section">
+        <div className="jh-section__title">Review &amp; submit</div>
+        <p className="jh-section__hint">
+          JobHunt filled the fields below in a kept-alive Chromium page. Review the
+          screenshot, fill any remaining open-ended questions, then click submit.
+          The actual Submit click happens on the live application form.
+        </p>
+
+        {application.screenshot_path && (
         <img
           src={`file://${application.screenshot_path}`}
           className="jh-apply-screenshot"
@@ -225,7 +233,8 @@ export function ReviewPanel({ application, onSubmitted }: Props) {
           </button>
         </div>
       )}
-    </section>
+      </section>
+    </>
   );
 }
 

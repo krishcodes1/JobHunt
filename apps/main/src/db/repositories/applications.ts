@@ -9,6 +9,7 @@ export interface Application {
   filled_fields_json: string | null;
   screenshot_path: string | null;
   apply_form_url: string | null;
+  cover_letter_md: string | null;
   mode: 'review' | 'auto';
   outcome: string | null;
   submitted_at: number | null;
@@ -59,5 +60,11 @@ export class ApplicationsRepo {
     this.db.prepare(
       `UPDATE applications SET outcome = ?, submitted_at = strftime('%s','now') WHERE id = ?`
     ).run(outcome, id);
+  }
+
+  updateCoverLetter(id: number, md: string): void {
+    this.db.prepare(
+      `UPDATE applications SET cover_letter_md = ? WHERE id = ?`
+    ).run(md, id);
   }
 }
