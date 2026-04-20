@@ -113,6 +113,13 @@ STANDARD QUESTIONS (answer from the matching profile field when set; if empty, s
 7. For <select> fields, the value MUST exactly match one of the option strings (case-sensitive).
 8. Identify the submit button's CSS selector.
 
+SELECTOR RULES — follow exactly or the caller errors out:
+- Use ONLY standard CSS selectors.
+- PREFER id (#submit-button), then attribute ([type="submit"], [name="apply"]), then class (.btn-apply).
+- DO NOT use jQuery-style pseudo-classes like :contains(), :eq(), :first. They are NOT valid CSS.
+- DO NOT use text-based matching like 'button:contains("Submit")'. If you can't find a unique id/class/attribute, prefer [type="submit"].
+- Every selector you return MUST appear in the FORM_FIELDS list (for field fills) or be a real element on the page (for submitButtonSelector).
+
 Respond with ONLY raw JSON, no code fences, no prose:
 {
   "fills": [{"selector": "...", "value": "..."}],

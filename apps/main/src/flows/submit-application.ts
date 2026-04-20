@@ -1,5 +1,6 @@
 import type { Database } from 'better-sqlite3';
 import { takePending } from '../browser/pending';
+import { findWorkingSelector, SUBMIT_BUTTON_FALLBACKS } from '../browser/selectors';
 import { ApplicationsRepo } from '../db/repositories/applications';
 import { JobsRepo } from '../db/repositories/jobs';
 
@@ -35,16 +36,25 @@ export async function submitApplication(params: SubmitInput): Promise<SubmitResu
       }
     }
 
-    if (!submitSelector) {
+    // Find a working submit selector. Claude's first guess (submitSelector)
+    // is tried first, but it's sometimes invalid CSS (e.g. `button:contains(...)`
+    // which is jQuery-only) or points at a stale element. Fall back to common
+    // patterns before giving up.
+    const workingSelector = await findWorkingSelector(
+      page,
+      submitSelector,
+      SUBMIT_BUTTON_FALLBACKS,
+    );
+    if (!workingSelector) {
       throw new Error(
-        "Submit button selector wasn't identified during Apply. Open the form page manually and submit there.",
+        "Couldn't find a Submit button on the filled form. The page may have changed, or the site uses an unusual button pattern. Try submitting via the visible browser (JOBHUNT_HEADFUL=1).",
       );
     }
 
     // Click Submit and wait briefly for either navigation or a network idle
     // moment. Some ATSs show a modal rather than navigating; we detect either.
     const navPromise = page.waitForNavigation({ timeout: 30_000 }).catch(() => null);
-    await page.click(submitSelector);
+    await page.click(workingSelector);
     await navPromise;
     // Give the SPA flavor a moment to render confirmation
     await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => null);
