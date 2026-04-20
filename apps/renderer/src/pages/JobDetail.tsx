@@ -38,7 +38,15 @@ export function JobDetail(props: { jobId: number; onBack: () => void }) {
         {back}
         <div className="jh-banner jh-banner--error" role="alert">
           <span className="jh-banner__icon"><Icon.Warning /></span>
-          <span>Failed to load application: {err}</span>
+          <span className="jh-banner__body">Failed to load application: {err}</span>
+          <button
+            type="button"
+            className="jh-banner__dismiss"
+            aria-label="Dismiss error"
+            onClick={() => setErr(null)}
+          >
+            <Icon.Close size={14} />
+          </button>
         </div>
       </div>
     );
@@ -61,6 +69,15 @@ export function JobDetail(props: { jobId: number; onBack: () => void }) {
 
   const job = data.job;
   const flags: string[] = data.fabrication_flags ?? [];
+  const submitted = data.submitted_at !== null && data.submitted_at !== undefined;
+  const submittedVerdict = (() => {
+    if (!submitted || !data.outcome) return null;
+    try {
+      const o = JSON.parse(data.outcome);
+      if (o && typeof o.status === 'string') return o as { status: string; evidence?: string };
+    } catch { /* legacy plain-text outcome */ }
+    return null;
+  })();
 
   return (
     <div className="jh-page">
@@ -70,6 +87,24 @@ export function JobDetail(props: { jobId: number; onBack: () => void }) {
         <h1 className="jh-job-header__title">{job?.title ?? 'Untitled job'}</h1>
         <div className="jh-job-header__meta">
           <span>{job?.company ?? 'Unknown company'}</span>
+          {submittedVerdict && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span
+                className={
+                  'jh-pill ' +
+                  (submittedVerdict.status === 'success'  ? 'jh-pill--success' :
+                   submittedVerdict.status === 'failure'  ? 'jh-pill--error'   :
+                                                            'jh-pill--warning')
+                }
+                title={submittedVerdict.evidence ?? ''}
+              >
+                {submittedVerdict.status === 'success'  ? 'Submitted' :
+                 submittedVerdict.status === 'failure'  ? 'Submit failed'  :
+                                                          'Submitted (uncertain)'}
+              </span>
+            </>
+          )}
           {job?.url && (
             <>
               <span aria-hidden="true">·</span>
@@ -84,7 +119,7 @@ export function JobDetail(props: { jobId: number; onBack: () => void }) {
       {flags.length > 0 && (
         <div className="jh-banner jh-banner--warning" role="alert">
           <span className="jh-banner__icon"><Icon.Warning /></span>
-          <span>
+          <span className="jh-banner__body">
             Fabrication guard flagged {flags.length === 1 ? 'an unfamiliar entity' : `${flags.length} unfamiliar entities`}{' '}
             in the tailored resume: <strong>{flags.join(', ')}</strong>. Review before
             sending — these don't appear in your base resume or skills list.
