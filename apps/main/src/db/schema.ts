@@ -66,5 +66,14 @@ CREATE TABLE IF NOT EXISTS site_credentials (
   UNIQUE(domain, email)
 );
 
+CREATE TABLE IF NOT EXISTS company_research_cache (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  company_slug TEXT NOT NULL,
+  signal_type TEXT NOT NULL,
+  data_json TEXT NOT NULL,
+  fetched_at INTEGER NOT NULL DEFAULT (strftime('%s','now')),
+  UNIQUE(company_slug, signal_type)
+);
+
 CREATE TABLE IF NOT EXISTS schema_version (version INTEGER PRIMARY KEY);
 `;

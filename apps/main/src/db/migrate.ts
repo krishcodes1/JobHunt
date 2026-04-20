@@ -1,7 +1,7 @@
 import type { Database } from 'better-sqlite3';
 import { SCHEMA_SQL } from './schema';
 
-const CURRENT_VERSION = 4;
+const CURRENT_VERSION = 7;
 
 const MIGRATIONS: Record<number, (db: Database) => void> = {
   2: (db) => {
@@ -51,6 +51,23 @@ const MIGRATIONS: Record<number, (db: Database) => void> = {
         email TEXT NOT NULL,
         created_at INTEGER NOT NULL DEFAULT (strftime('%s','now')),
         UNIQUE(domain, email)
+      )`);
+    } catch (e: any) {
+      if (!String(e.message).includes('already exists')) throw e;
+    }
+  },
+  // v5 + v6 are reserved for Phase 2a (job discovery) and Phase 3a (pipeline
+  // tracking). They may land out of order — our policy is each phase owns a
+  // version slot. Phase 4 jumps straight to v7.
+  7: (db) => {
+    try {
+      db.exec(`CREATE TABLE IF NOT EXISTS company_research_cache (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        company_slug TEXT NOT NULL,
+        signal_type TEXT NOT NULL,
+        data_json TEXT NOT NULL,
+        fetched_at INTEGER NOT NULL DEFAULT (strftime('%s','now')),
+        UNIQUE(company_slug, signal_type)
       )`);
     } catch (e: any) {
       if (!String(e.message).includes('already exists')) throw e;
