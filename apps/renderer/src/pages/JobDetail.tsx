@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../ipc';
 import { Icon } from '../components/Icon';
+import { ReviewPanel } from '../components/ReviewPanel';
 
 type LoadState = 'loading' | 'ready' | 'empty' | 'error';
 
@@ -108,6 +109,19 @@ export function JobDetail(props: { jobId: number; onBack: () => void }) {
         </p>
         <pre className="jh-tailored-md">{data.tailored_md}</pre>
       </section>
+
+      {data.screenshot_path && (
+        <ReviewPanel
+          application={data}
+          onSubmitted={() => {
+            // reload to refresh submitted_at / outcome
+            setState('loading');
+            api.application.getByJob(props.jobId)
+              .then(a => { setData(a); setState(a ? 'ready' : 'empty'); })
+              .catch(e => { setErr(e?.message ?? String(e)); setState('error'); });
+          }}
+        />
+      )}
     </div>
   );
 }
