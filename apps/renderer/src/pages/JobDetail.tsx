@@ -5,7 +5,11 @@ import { ReviewPanel } from '../components/ReviewPanel';
 
 type LoadState = 'loading' | 'ready' | 'empty' | 'error';
 
-export function JobDetail(props: { jobId: number; onBack: () => void }) {
+export function JobDetail(props: {
+  jobId: number;
+  onBack: () => void;
+  onOpenPrep?: (jobId: number) => void;
+}) {
   const [data, setData] = useState<any>(null);
   const [state, setState] = useState<LoadState>('loading');
   const [err, setErr] = useState<string | null>(null);
@@ -135,6 +139,15 @@ export function JobDetail(props: { jobId: number; onBack: () => void }) {
         >
           <Icon.ExternalLink /> Open PDF
         </button>
+        {props.onOpenPrep && (
+          <button
+            className="jh-btn jh-btn--ghost"
+            onClick={() => props.onOpenPrep!(props.jobId)}
+            aria-label="Open the interview prep page for this job"
+          >
+            <Icon.Doc size={14} /> Prep for interview
+          </button>
+        )}
       </div>
 
       <section className="jh-section">
