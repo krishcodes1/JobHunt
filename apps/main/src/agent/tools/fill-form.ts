@@ -77,12 +77,49 @@ export interface FillFormInput {
   jobTitle: string;
   jobCompany: string;
   jdText: string;
+  coverLetterMd?: string | null;
 }
 
 export interface FillFormOutput {
   filled: Array<{ label: string; value: string; selector: string }>;
   unfilled: Array<{ label: string; selector: string; reason: string }>;
   submitSelector: string | null;
+}
+
+/**
+ * Lightweight MD → plain-text for textarea fills. The cover-letter field on
+ * most ATS forms is a plain <textarea>; rendering asterisks and pound signs
+ * into it would be jarring. We strip the common Markdown atoms (headings,
+ * emphasis, list markers, links) and leave paragraphs intact.
+ */
+export function markdownToPlainText(md: string): string {
+  return md
+    // Strip heading hashes: "## Foo" → "Foo"
+    .replace(/^#{1,6}\s+/gm, '')
+    // Strip bold/italic markers: **foo** / *foo* / _foo_
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/\*([^*\n]+)\*/g, '$1')
+    .replace(/_([^_\n]+)_/g, '$1')
+    // Strip list-item markers at line start: "- " or "* " or "1. ".
+    // Use [ \t]* (horizontal whitespace) rather than \s* so we don't gobble
+    // preceding blank-line newlines when the first list item is the next line.
+    .replace(/^[ \t]*[-*][ \t]+/gm, '')
+    .replace(/^[ \t]*\d+\.[ \t]+/gm, '')
+    // Replace [text](url) with "text"
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    // Collapse 3+ newlines to 2
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+/**
+ * Returns true if the field's label (or name) looks like a cover letter /
+ * motivation-letter field. Shared between the main fill loop and tests.
+ */
+export function isCoverLetterField(field: FormField): boolean {
+  const haystack = `${field.label} ${field.name}`;
+  // Accept space, hyphen, or underscore as a separator (cover_letter, cover-letter, "Cover Letter").
+  return /cover[\s_-]?letter|motivation[\s_-]?letter|cover[\s_-]?note/i.test(haystack);
 }
 
 const SYSTEM = `You are filling out a job application form on behalf of a candidate. You receive:
@@ -108,7 +145,7 @@ STANDARD QUESTIONS (answer from the matching profile field when set; if empty, s
 - "How did you hear about us?" → profile.how_heard
 
 4. Race / ethnicity / gender / veteran / disability questions: if the field offers "Decline to self-identify" / "Prefer not to answer" / similar, select that option exactly. Otherwise skip with reason "sensitive".
-5. Open-ended questions ("Why do you want this job?", "Cover letter", etc.): skip with reason "open_ended".
+5. Open-ended questions ("Why do you want this job?", etc.): skip with reason "open_ended". EXCEPTION: cover-letter textareas are NOT open-ended — the caller fills them from a pre-generated cover letter. Skip any field whose label or name matches /cover letter|cover_letter|cover-letter|cover note|motivation letter/i with reason "cover_letter" so the caller can handle it.
 6. Start-date / relocation questions: use profile values if set, otherwise skip with reason "no_value".
 7. For <select> fields, the value MUST exactly match one of the option strings (case-sensitive).
 8. Identify the submit button's CSS selector.
@@ -213,10 +250,57 @@ export async function fillForm(session: AgentSession, input: FillFormInput): Pro
     }
   }
 
-  // Skips → unfilled
+  // Handle cover letter fields separately. When we have a pre-generated letter
+  // and the form exposes a cover-letter textarea, fill it with the plain-text
+  // form of the markdown so asterisks / headings don't leak through. If the
+  // field is a file upload, skip for now with a "cover_letter_upload_pending"
+  // reason — PDF rendering for the letter will hook in once the existing
+  // MD→PDF pipeline is exposed for non-resume documents (tracked separately).
+  // If both a textarea and file field exist, textarea wins — it's more likely
+  // the primary channel.
+  const coverLetterFields = fields.filter(isCoverLetterField);
+  const coverLetterTextarea = coverLetterFields.find(f => f.type === 'textarea');
+  const coverLetterFileField = coverLetterFields.find(f => f.type === 'file');
+  const letterMd = input.coverLetterMd;
+
+  if (coverLetterTextarea && letterMd) {
+    const already = filled.some(f => f.selector === coverLetterTextarea.selector);
+    if (!already) {
+      try {
+        const plain = markdownToPlainText(letterMd);
+        await input.browserPage.fill(coverLetterTextarea.selector, plain);
+        filled.push({
+          label: coverLetterTextarea.label,
+          value: '<COVER_LETTER>',
+          selector: coverLetterTextarea.selector,
+        });
+      } catch (err: any) {
+        unfilled.push({
+          label: coverLetterTextarea.label,
+          selector: coverLetterTextarea.selector,
+          reason: `cover_letter_fill_failed: ${err?.message ?? String(err)}`,
+        });
+      }
+    }
+  } else if (!coverLetterTextarea && coverLetterFileField && letterMd) {
+    unfilled.push({
+      label: coverLetterFileField.label,
+      selector: coverLetterFileField.selector,
+      reason: 'cover_letter_upload_pending',
+    });
+  }
+
+  // Skips → unfilled. Guard: don't re-add an entry for a cover-letter field we
+  // already handled above (filled or flagged); otherwise the LLM's "skip with
+  // reason: cover_letter" instruction produces a duplicate row in the UI.
+  const handledSelectors = new Set<string>([
+    ...filled.map(f => f.selector),
+    ...unfilled.map(u => u.selector),
+  ]);
   for (const s of skipsIn) {
     if (!s || typeof (s as any).selector !== 'string') continue;
     const selector = (s as any).selector as string;
+    if (handledSelectors.has(selector)) continue;
     const field = fields.find(ff => ff.selector === selector);
     unfilled.push({
       label: field?.label ?? selector,
