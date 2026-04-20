@@ -38,10 +38,37 @@ function parseOutcome(raw: string | null): SubmissionVerdict | { plain: string }
   return { plain: raw };
 }
 
-function verdictStyle(status: SubmissionVerdict['status']): { banner: string; icon: React.ReactNode; label: string } {
-  if (status === 'success') return { banner: 'jh-banner jh-banner--info', icon: <Icon.Check />, label: 'Submitted — confirmed' };
-  if (status === 'failure') return { banner: 'jh-banner jh-banner--error', icon: <Icon.Warning />, label: 'Submission appears to have failed' };
-  return { banner: 'jh-banner jh-banner--warning', icon: <Icon.Warning />, label: 'Submitted — needs your eye' };
+function verdictStyle(status: SubmissionVerdict['status']): { verdictClass: string; pillClass: string; icon: React.ReactNode; label: string } {
+  if (status === 'success') return {
+    verdictClass: 'jh-verdict--success',
+    pillClass: 'jh-pill jh-pill--success',
+    icon: <Icon.Check size={16} />,
+    label: 'Submitted — confirmed',
+  };
+  if (status === 'failure') return {
+    verdictClass: 'jh-verdict--failure',
+    pillClass: 'jh-pill jh-pill--error',
+    icon: <Icon.Warning size={16} />,
+    label: 'Submission appears to have failed',
+  };
+  return {
+    verdictClass: 'jh-verdict--uncertain',
+    pillClass: 'jh-pill jh-pill--warning',
+    icon: <Icon.Warning size={16} />,
+    label: 'Submitted — needs your eye',
+  };
+}
+
+function formatTimestamp(raw?: string): string | null {
+  if (!raw) return null;
+  try {
+    const d = new Date(raw);
+    if (isNaN(d.getTime())) return null;
+    return d.toLocaleString(undefined, {
+      month: 'short', day: 'numeric',
+      hour: 'numeric', minute: '2-digit',
+    });
+  } catch { return null; }
 }
 
 export function ReviewPanel({ application, onSubmitted }: Props) {
@@ -205,50 +232,50 @@ export function ReviewPanel({ application, onSubmitted }: Props) {
 function SubmissionVerdictCard({ verdict }: { verdict: SubmissionVerdict }) {
   const style = verdictStyle(verdict.status);
   const confidencePct = Math.round((verdict.confidence ?? 0) * 100);
+  const timestamp = formatTimestamp(verdict.submitted_at);
 
   return (
-    <div className="jh-verdict">
-      <div className={style.banner} role="status" style={{ marginTop: 'var(--jh-s-4)', marginBottom: 'var(--jh-s-3)' }}>
-        <span className="jh-banner__icon">{style.icon}</span>
-        <div style={{ flex: 1 }}>
-          <div style={{ fontWeight: 600 }}>
-            {style.label}
+    <div className={`jh-verdict ${style.verdictClass}`} role="status">
+      <div className="jh-verdict__head">
+        <span className="jh-verdict__icon">{style.icon}</span>
+        <div className="jh-verdict__head-body">
+          <div className="jh-verdict__label-row">
+            <span className="jh-verdict__label">{style.label}</span>
             {confidencePct > 0 && (
-              <span style={{ fontWeight: 400, opacity: 0.75, marginLeft: 8 }}>
-                {confidencePct}% confidence
-              </span>
+              <span className={style.pillClass}>{confidencePct}% confidence</span>
             )}
           </div>
           {verdict.evidence && (
-            <div style={{ fontSize: 13, marginTop: 2, opacity: 0.92 }}>
-              {verdict.evidence}
-            </div>
+            <div className="jh-verdict__evidence">{verdict.evidence}</div>
           )}
         </div>
       </div>
 
       {(verdict.post_submit_url || verdict.post_submit_title) && (
-        <p className="jh-section__hint" style={{ margin: '0 0 var(--jh-s-3)' }}>
+        <p className="jh-verdict__meta">
           <strong>After submit:</strong>{' '}
           {verdict.post_submit_title && <span>{verdict.post_submit_title} · </span>}
-          <code style={{ fontSize: 11 }}>{verdict.post_submit_url}</code>
+          <code>{verdict.post_submit_url}</code>
         </p>
       )}
 
       {verdict.post_submit_screenshot && (
-        <>
-          <div className="jh-section__title" style={{ marginBottom: 6 }}>Post-submit screenshot</div>
+        <div className="jh-verdict__shot">
+          <div className="jh-section__title jh-verdict__shot-title">Post-submit screenshot</div>
           <img
             src={`file://${verdict.post_submit_screenshot}`}
             className="jh-apply-screenshot"
             alt="The page JobHunt saw after clicking Submit"
           />
-          <p className="jh-section__hint" style={{ marginTop: -6 }}>
-            This is the page the site showed after the Submit click. Compare it to
-            what a real "thank you" page looks like — if it matches, you're set.
-            If not, sign in to the site directly and re-apply.
+          <p className="jh-verdict__shot-caption">
+            {timestamp && <span className="jh-verdict__shot-timestamp">Captured {timestamp}</span>}
+            <span>
+              This is the page the site showed after the Submit click. Compare it to
+              what a real "thank you" page looks like — if it matches, you're set.
+              If not, sign in to the site directly and re-apply.
+            </span>
           </p>
-        </>
+        </div>
       )}
     </div>
   );
