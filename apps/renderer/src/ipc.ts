@@ -44,8 +44,14 @@ interface JobHuntApi {
     submit: (application_id: number, manual_fills?: Array<{ selector: string; value: string }>) =>
       Promise<{ ok: true; outcome: string }>;
   };
+  applyContinue: {
+    provideLogin: (args: { application_id: number; email: string; password: string; remember: boolean }) => Promise<boolean>;
+    provideSignup: (args: { application_id: number; email: string; password: string }) => Promise<boolean>;
+    provideCode: (args: { application_id: number; code: string }) => Promise<boolean>;
+    cancel: (args: { application_id: number; kind: 'login' | 'signup' | 'code' }) => Promise<boolean>;
+  };
   apply: {
-    onProgress: (cb: (ev: { job_id: number; stage: string; message: string }) => void) => () => void;
+    onProgress: (cb: (ev: { job_id: number; stage: string; message: string } & Record<string, unknown>) => void) => () => void;
   };
 }
 

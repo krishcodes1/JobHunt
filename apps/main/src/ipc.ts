@@ -90,4 +90,29 @@ export function registerIpcHandlers(): void {
       });
     }
   ));
+
+  ipcMain.handle('applyContinue:provideLogin', wrapHandler('applyContinue:provideLogin',
+    async (_e, args: { application_id: number; email: string; password: string; remember: boolean }) => {
+      const { deliver } = await import('./flows/pause-registry');
+      return deliver(args.application_id, 'login', args);
+    }
+  ));
+  ipcMain.handle('applyContinue:provideSignup', wrapHandler('applyContinue:provideSignup',
+    async (_e, args: { application_id: number; email: string; password: string }) => {
+      const { deliver } = await import('./flows/pause-registry');
+      return deliver(args.application_id, 'signup', args);
+    }
+  ));
+  ipcMain.handle('applyContinue:provideCode', wrapHandler('applyContinue:provideCode',
+    async (_e, args: { application_id: number; code: string }) => {
+      const { deliver } = await import('./flows/pause-registry');
+      return deliver(args.application_id, 'code', args);
+    }
+  ));
+  ipcMain.handle('applyContinue:cancel', wrapHandler('applyContinue:cancel',
+    async (_e, args: { application_id: number; kind: 'login' | 'signup' | 'code' }) => {
+      const { cancel } = await import('./flows/pause-registry');
+      return cancel(args.application_id, args.kind, 'User canceled');
+    }
+  ));
 }

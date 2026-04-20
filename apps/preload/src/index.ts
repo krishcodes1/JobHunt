@@ -21,9 +21,19 @@ const api = {
     submit: (application_id: number, manual_fills?: Array<{ selector: string; value: string }>) =>
       ipcRenderer.invoke('application:submit', { application_id, manual_fills }),
   },
+  applyContinue: {
+    provideLogin: (args: { application_id: number; email: string; password: string; remember: boolean }) =>
+      ipcRenderer.invoke('applyContinue:provideLogin', args),
+    provideSignup: (args: { application_id: number; email: string; password: string }) =>
+      ipcRenderer.invoke('applyContinue:provideSignup', args),
+    provideCode: (args: { application_id: number; code: string }) =>
+      ipcRenderer.invoke('applyContinue:provideCode', args),
+    cancel: (args: { application_id: number; kind: 'login' | 'signup' | 'code' }) =>
+      ipcRenderer.invoke('applyContinue:cancel', args),
+  },
   apply: {
-    onProgress: (cb: (ev: { job_id: number; stage: string; message: string }) => void) => {
-      const handler = (_e: unknown, data: { job_id: number; stage: string; message: string }) => cb(data);
+    onProgress: (cb: (ev: { job_id: number; stage: string; message: string } & Record<string, unknown>) => void) => {
+      const handler = (_e: unknown, data: { job_id: number; stage: string; message: string } & Record<string, unknown>) => cb(data);
       ipcRenderer.on('apply:progress', handler);
       return () => { ipcRenderer.removeListener('apply:progress', handler); };
     },
