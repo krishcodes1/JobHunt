@@ -1,72 +1,26 @@
-import { parseHTML } from 'linkedom';
 import type { Page } from 'playwright';
 import type { AgentSession } from '../session';
 import { extractJson } from '../json';
 import type { UserProfile } from '../../db/repositories/users';
+import { scanPageFields, scanPageFieldsFromHtml, type PageField } from '../../flows/scan-page-fields';
 
-export interface FormField {
-  name: string;
-  label: string;
-  type: 'text' | 'email' | 'tel' | 'url' | 'textarea' | 'select' | 'file' | 'checkbox' | 'radio' | 'other';
-  placeholder?: string;
-  options?: string[];
-  required?: boolean;
-  selector: string;
-}
+/**
+ * Form-field shape passed to Claude's prompt + used by the write loop. This
+ * is a thin rename over {@link PageField} so the FORM_FIELDS JSON payload
+ * doesn't have to leak the extra error-mode fields Claude never sees in the
+ * initial-fill path (errorMessage, etc). See `scan-page-fields.ts` for the
+ * detection logic; see this module's SYSTEM prompt for how Claude consumes
+ * each widget type.
+ */
+export type FormField = PageField;
 
+/**
+ * HTML-string version of the scanner. Defaults to `errorsOnly: false` so it
+ * behaves as a drop-in replacement for the old `parseFormFieldsFromHtml` —
+ * returning every fillable field, not just error-flagged ones.
+ */
 export function parseFormFieldsFromHtml(html: string): FormField[] {
-  const { document } = parseHTML(html);
-  const elements = Array.from(document.querySelectorAll('input, textarea, select')) as any[];
-  const fields: FormField[] = [];
-
-  for (const el of elements) {
-    const tag = el.tagName.toLowerCase();
-    const rawName = el.getAttribute('name') || '';
-    const rawId = el.getAttribute('id') || '';
-    const name = rawName || rawId;
-    if (!name) continue;
-
-    // Prefer an ancestor <label> for its text; fall back to <label for="...">
-    let label = '';
-    let parent = el.parentElement;
-    while (parent) {
-      if (parent.tagName && parent.tagName.toLowerCase() === 'label') {
-        label = (parent.textContent || '').replace(/\s+/g, ' ').trim();
-        break;
-      }
-      parent = parent.parentElement;
-    }
-    if (!label && rawId) {
-      const external = document.querySelector(`label[for="${rawId}"]`);
-      if (external) label = (external.textContent || '').replace(/\s+/g, ' ').trim();
-    }
-
-    const rawType = (el.getAttribute('type') || tag).toLowerCase();
-    const type: FormField['type'] =
-      rawType === 'text' || rawType === 'email' || rawType === 'tel' || rawType === 'url' ? rawType :
-      tag === 'textarea' ? 'textarea' :
-      tag === 'select' ? 'select' :
-      rawType === 'file' ? 'file' :
-      rawType === 'checkbox' ? 'checkbox' :
-      rawType === 'radio' ? 'radio' : 'other';
-
-    const options = tag === 'select'
-      ? Array.from(el.querySelectorAll('option'))
-          .map((o: any) => (o.textContent || '').trim())
-          .filter(Boolean)
-      : undefined;
-
-    fields.push({
-      name,
-      label: label || name,
-      type,
-      placeholder: el.getAttribute('placeholder') || undefined,
-      options,
-      required: el.hasAttribute('required'),
-      selector: rawId ? `#${rawId}` : `[name="${rawName}"]`,
-    });
-  }
-  return fields;
+  return scanPageFieldsFromHtml(html, { errorsOnly: false });
 }
 
 export interface FillFormInput {
@@ -146,6 +100,23 @@ function buildSystemPrompt(today: string): string {
 TODAY'S DATE (for date math): ${today}  (YYYY-MM-DD, UTC)
 
 For each field, either choose a value to fill OR skip it with a reason. Follow every rule below. When a rule says "skip with reason X", use EXACTLY that reason string.
+
+=================================================================
+FIELD TYPES — what you'll see in FORM_FIELDS
+=================================================================
+Each field carries a \`type\` that dictates HOW the caller will apply your value. You do NOT choose the interaction — just pick a value that matches the field's \`options\` (when present) or the expected string format.
+
+- text / email / tel / url: plain inputs. Fill with a string. Respect the type (email → valid email, tel → phone digits with usual separators, url → full https:// URL).
+- textarea: multi-line text. Fill with a plain string.
+- select: native HTML <select>. Your value MUST match one of \`options\` exactly by text (case-insensitive). Caller uses page.selectOption({ label: value }).
+- combobox: custom dropdown (react-select / Greenhouse / Headless UI). Your value MUST match one of \`options\` exactly by text (case-insensitive). Caller clicks the opener and then clicks the matching \`[role="option"]\`. DO NOT invent a value that isn't in \`options\` — the caller will fail to click anything.
+- radio: radio-button group. Your value MUST match one of \`options\` exactly (case-insensitive). Caller checks the specific radio via its per-option selector.
+- checkbox: boolean. Respond with "yes" / "no" / "true" / "false" / "on" / "1" / "checked". Anything truthy checks the box; falsy leaves it unchecked.
+- phone_intl: compound phone field (international-phone widget with country picker). Respond with the phone number as a string; the caller handles the country picker (defaults to US based on profile.location).
+- file: skip. Resume and cover-letter uploads are handled by the caller. Do NOT include file fields in \`fills\`.
+- other: unknown widget. Skip with reason "unknown_type".
+
+CRITICAL — combobox vs select: both expose \`options[]\`, but ONLY \`select\` is a native dropdown. \`combobox\` fields (every Greenhouse "Yes/No" question renders as one) need the same exact-text value but go through a click-to-open listbox under the hood. Treat their \`options\` the same way you treat a select's, and trust the caller to route to the right widget.
 
 =================================================================
 CATEGORY 1 — CONTACT
@@ -281,13 +252,15 @@ Resume / CV file inputs: skip (the caller uploads the tailored PDF directly). Do
 =================================================================
 DROPDOWN MATCHING — priority order
 =================================================================
-When choosing an option value for a <select> field:
+Applies to BOTH \`select\` AND \`combobox\` fields — they expose \`options[]\` the same way. Choose your value in this order:
   1. EXACT text match (case-sensitive) against the mapped value.
   2. Case-insensitive exact match.
   3. BEST SEMANTIC MATCH: e.g. profile 'yes' → "Yes, I am" / "Yes" / "I confirm" / "Yes, I authorize". Profile 'no' → "No" / "No, I do not". Profile 'decline' → "Prefer not to answer" / "Decline to self-identify" / "Do not wish to disclose" / "I do not wish to answer".
   4. If none match, skip with reason "no_match".
 
-The returned value string MUST be the EXACT option text from FORM_FIELDS — that's what the caller passes to page.selectOption({ label: ... }).
+The returned value string MUST be the EXACT option text from FORM_FIELDS — that's what the caller clicks on (combobox) or passes to page.selectOption({ label: ... }) (select).
+
+For \`radio\` fields, apply the same matching rules against \`options[]\` — the caller resolves your value back to the per-option selector in \`optionSelectors[]\`.
 
 =================================================================
 SELECTOR RULES — follow exactly or the caller errors out
@@ -353,9 +326,106 @@ export function buildFillFormPrompt(
   ].join('\n');
 }
 
+/** Escape regex metacharacters in a user-supplied string for RegExp construction. */
+function escapeRegex(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Apply one Claude-chosen value to a single field, dispatching by the
+ * field's detected widget type.
+ *
+ *  - `select`: try `page.selectOption({ label })`, fall back to plain value.
+ *  - `combobox`: click `comboboxOpener`, wait for `[role="option"]`, click
+ *    the option whose text matches `value` (exact → case-insensitive).
+ *  - `radio`: look `value` up in `options[]` to find the matching index,
+ *    then `page.check()` the corresponding `optionSelectors[i]`.
+ *  - `checkbox`: `page.check()` when the value is truthy.
+ *  - `phone_intl`: fill the tel input with the number; best-effort click
+ *    the country picker and select "United States" (profile default).
+ *  - `file`: skip — the caller uploads the resume/cover letter directly.
+ *  - else: `page.fill()`.
+ *
+ * Throws on unexpected failures; the caller catches and records the field
+ * as unfilled.
+ */
+async function fillField(page: Page, field: FormField, value: string): Promise<void> {
+  if (field.type === 'combobox') {
+    const opener = field.comboboxOpener || field.selector;
+    if (!opener) throw new Error('combobox missing opener');
+    await page.locator(opener).first().click({ timeout: 1500 });
+    await page.waitForSelector('[role="option"]', { state: 'visible', timeout: 1500 });
+    const candidates = [
+      page.locator('[role="option"]').filter({ hasText: new RegExp(`^\\s*${escapeRegex(value)}\\s*$`) }).first(),
+      page.locator('[role="option"]').filter({ hasText: value }).first(),
+      page.locator('[role="option"]').filter({ hasText: new RegExp(escapeRegex(value), 'i') }).first(),
+    ];
+    for (const cand of candidates) {
+      if ((await cand.count()) > 0) {
+        await cand.click({ timeout: 1500 });
+        return;
+      }
+    }
+    // No match — close the menu and throw so we surface as an unfilled field.
+    try { await page.keyboard.press('Escape'); } catch { /* ignore */ }
+    throw new Error(`combobox value not in options: ${value}`);
+  }
+  if (field.type === 'radio') {
+    const opts = field.options ?? [];
+    const sels = field.optionSelectors ?? [];
+    let idx = opts.findIndex(o => o === value);
+    if (idx < 0) idx = opts.findIndex(o => o.trim().toLowerCase() === value.trim().toLowerCase());
+    const sel = idx >= 0 ? sels[idx] : undefined;
+    if (idx < 0 || !sel) throw new Error(`radio value not in options: ${value}`);
+    await page.check(sel).catch(async () => {
+      await page.click(sel);
+    });
+    return;
+  }
+  if (field.type === 'phone_intl') {
+    const phoneSel = field.phoneInputSelector || field.selector;
+    if (phoneSel) await page.fill(phoneSel, value);
+    // Country picker: best-effort default to US. Many intl-tel-input
+    // instances pre-select US; if the picker click fails, the hidden
+    // country field usually already contains 'us' and form validation
+    // passes silently.
+    if (field.countrySelector) {
+      try {
+        await page.click(field.countrySelector, { timeout: 1000 });
+        const us = page.locator('li').filter({ hasText: /United States/i }).first();
+        await us.click({ timeout: 1000 });
+      } catch {
+        // Fall through — the widget either was already on US or we can't
+        // click the picker; either way, subsequent validation will tell us.
+      }
+    }
+    return;
+  }
+  if (field.type === 'select') {
+    try {
+      await page.selectOption(field.selector, { label: value });
+      return;
+    } catch {
+      await page.selectOption(field.selector, value);
+      return;
+    }
+  }
+  if (field.type === 'checkbox') {
+    if (/^(true|yes|on|1|checked)$/i.test(value)) {
+      await page.check(field.selector);
+    }
+    return;
+  }
+  if (field.type === 'file') return;
+  await page.fill(field.selector, value);
+}
+
 export async function fillForm(session: AgentSession, input: FillFormInput): Promise<FillFormOutput> {
-  const html = await input.browserPage.content();
-  const fields = parseFormFieldsFromHtml(html);
+  // Scan the LIVE page (not just its serialized HTML) so the extractor can
+  // click react-select comboboxes open and snapshot their options. The pure-
+  // HTML variant can't do that — it would only see closed listboxes on real
+  // Greenhouse pages.
+  const fields = await scanPageFields(input.browserPage, { errorsOnly: false });
 
   const prompt = buildFillFormPrompt(
     input.user,
@@ -378,27 +448,17 @@ export async function fillForm(session: AgentSession, input: FillFormInput): Pro
   const filled: FillFormOutput['filled'] = [];
   const unfilled: FillFormOutput['unfilled'] = [];
 
-  // Apply fills via Playwright
+  // Apply fills via the per-widget dispatcher.
   for (const f of fillsIn) {
     if (!f || typeof (f as any).selector !== 'string' || typeof (f as any).value !== 'string') continue;
     const selector = (f as any).selector as string;
     const value = (f as any).value as string;
     const field = fields.find(ff => ff.selector === selector);
     if (!field) continue;
+    if (field.type === 'file') continue; // handled below
 
     try {
-      if (field.type === 'select') {
-        await input.browserPage.selectOption(selector, { label: value });
-      } else if (field.type === 'checkbox' || field.type === 'radio') {
-        if (/^(true|yes|on|1|checked)$/i.test(value)) {
-          await input.browserPage.check(selector);
-        }
-      } else if (field.type === 'file') {
-        // Skip — handled below
-        continue;
-      } else {
-        await input.browserPage.fill(selector, value);
-      }
+      await fillField(input.browserPage, field, value);
       filled.push({ label: field.label, value, selector });
     } catch (err: any) {
       unfilled.push({
