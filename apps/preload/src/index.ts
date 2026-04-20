@@ -53,6 +53,12 @@ const api = {
     forCompany: (company_name: string, bypass_cache?: boolean) =>
       ipcRenderer.invoke('research:forCompany', { company_name, bypass_cache }),
   },
+  interviewPrep: {
+    generate: (args: { job_id: number; round_type: 'behavioral' | 'technical' | 'onsite' }) =>
+      ipcRenderer.invoke('interviewPrep:generate', args),
+    listByJob: (job_id: number) => ipcRenderer.invoke('interviewPrep:listByJob', { job_id }),
+    get: (id: number) => ipcRenderer.invoke('interviewPrep:get', { id }),
+  },
 };
 
 contextBridge.exposeInMainWorld('jobhunt', api);

@@ -102,5 +102,15 @@ CREATE TABLE IF NOT EXISTS company_research_cache (
   UNIQUE(company_slug, signal_type)
 );
 
+CREATE TABLE IF NOT EXISTS job_interview_preps (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  job_id INTEGER NOT NULL REFERENCES jobs(id),
+  round_type TEXT NOT NULL,
+  pack_md TEXT NOT NULL,
+  created_at INTEGER NOT NULL DEFAULT (strftime('%s','now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_interview_preps_job ON job_interview_preps(job_id);
+
 CREATE TABLE IF NOT EXISTS schema_version (version INTEGER PRIMARY KEY);
 `;
