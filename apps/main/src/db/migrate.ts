@@ -1,7 +1,7 @@
 import type { Database } from 'better-sqlite3';
 import { SCHEMA_SQL } from './schema';
 
-const CURRENT_VERSION = 4;
+const CURRENT_VERSION = 8;
 
 const MIGRATIONS: Record<number, (db: Database) => void> = {
   2: (db) => {
@@ -54,6 +54,16 @@ const MIGRATIONS: Record<number, (db: Database) => void> = {
       )`);
     } catch (e: any) {
       if (!String(e.message).includes('already exists')) throw e;
+    }
+  },
+  // v5-v7 intentionally left to sibling phases (5 = ATS coverage, 6 = pipeline,
+  // 7 = misc). Phase 6a only owns v8. Missing migration numbers are a no-op —
+  // the loop below calls MIGRATIONS[v]?.(db) which safely skips undefined keys.
+  8: (db) => {
+    try {
+      db.exec("ALTER TABLE applications ADD COLUMN cover_letter_md TEXT");
+    } catch (e: any) {
+      if (!String(e.message).includes('duplicate column name')) throw e;
     }
   },
 };

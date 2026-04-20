@@ -53,6 +53,7 @@ CREATE TABLE IF NOT EXISTS applications (
   filled_fields_json TEXT,
   screenshot_path TEXT,
   apply_form_url TEXT,
+  cover_letter_md TEXT,
   mode TEXT NOT NULL,
   outcome TEXT,
   submitted_at INTEGER
