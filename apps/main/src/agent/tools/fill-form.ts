@@ -1,0 +1,211 @@
+import { parseHTML } from 'linkedom';
+import type { Page } from 'playwright';
+import type { AgentSession } from '../session';
+import { extractJson } from '../json';
+import type { UserProfile } from '../../db/repositories/users';
+
+export interface FormField {
+  name: string;
+  label: string;
+  type: 'text' | 'email' | 'tel' | 'url' | 'textarea' | 'select' | 'file' | 'checkbox' | 'radio' | 'other';
+  placeholder?: string;
+  options?: string[];
+  required?: boolean;
+  selector: string;
+}
+
+export function parseFormFieldsFromHtml(html: string): FormField[] {
+  const { document } = parseHTML(html);
+  const elements = Array.from(document.querySelectorAll('input, textarea, select')) as any[];
+  const fields: FormField[] = [];
+
+  for (const el of elements) {
+    const tag = el.tagName.toLowerCase();
+    const rawName = el.getAttribute('name') || '';
+    const rawId = el.getAttribute('id') || '';
+    const name = rawName || rawId;
+    if (!name) continue;
+
+    // Prefer an ancestor <label> for its text; fall back to <label for="...">
+    let label = '';
+    let parent = el.parentElement;
+    while (parent) {
+      if (parent.tagName && parent.tagName.toLowerCase() === 'label') {
+        label = (parent.textContent || '').replace(/\s+/g, ' ').trim();
+        break;
+      }
+      parent = parent.parentElement;
+    }
+    if (!label && rawId) {
+      const external = document.querySelector(`label[for="${rawId}"]`);
+      if (external) label = (external.textContent || '').replace(/\s+/g, ' ').trim();
+    }
+
+    const rawType = (el.getAttribute('type') || tag).toLowerCase();
+    const type: FormField['type'] =
+      rawType === 'text' || rawType === 'email' || rawType === 'tel' || rawType === 'url' ? rawType :
+      tag === 'textarea' ? 'textarea' :
+      tag === 'select' ? 'select' :
+      rawType === 'file' ? 'file' :
+      rawType === 'checkbox' ? 'checkbox' :
+      rawType === 'radio' ? 'radio' : 'other';
+
+    const options = tag === 'select'
+      ? Array.from(el.querySelectorAll('option'))
+          .map((o: any) => (o.textContent || '').trim())
+          .filter(Boolean)
+      : undefined;
+
+    fields.push({
+      name,
+      label: label || name,
+      type,
+      placeholder: el.getAttribute('placeholder') || undefined,
+      options,
+      required: el.hasAttribute('required'),
+      selector: rawId ? `#${rawId}` : `[name="${rawName}"]`,
+    });
+  }
+  return fields;
+}
+
+export interface FillFormInput {
+  browserPage: Page;
+  user: UserProfile;
+  resumeMd: string;
+  tailoredPdfPath: string;
+  jobTitle: string;
+  jobCompany: string;
+  jdText: string;
+}
+
+export interface FillFormOutput {
+  filled: Array<{ label: string; value: string; selector: string }>;
+  unfilled: Array<{ label: string; selector: string; reason: string }>;
+  submitSelector: string | null;
+}
+
+const SYSTEM = `You are filling out a job application form on behalf of a candidate. You receive:
+- the candidate's profile (contact info + work auth status),
+- their tailored resume,
+- the job posting details,
+- a structured list of form fields with their labels, types, and options.
+
+For each field, either choose a value to fill OR skip it with a reason. Follow these rules strictly:
+
+1. Contact fields (name/email/phone/location/LinkedIn/GitHub/portfolio/pronouns): use the profile values. If a profile value is empty, skip the field with reason "no_value".
+2. Resume file uploads: skip. The caller uploads the tailored PDF directly.
+3. Work-authorization / visa / sponsorship questions: map from profile.work_auth_status and profile.needs_sponsorship. If those profile values are empty, skip with reason "sensitive".
+4. Race / ethnicity / gender / veteran / disability questions: if the field offers "Decline to self-identify" / "Prefer not to answer" / similar, select that option exactly. Otherwise skip with reason "sensitive".
+5. Open-ended questions ("Why do you want this job?", "Cover letter", etc.): skip with reason "open_ended".
+6. Start-date / salary / relocation questions: use profile values if set, otherwise skip with reason "no_value".
+7. For <select> fields, the value MUST exactly match one of the option strings (case-sensitive).
+8. Identify the submit button's CSS selector.
+
+Respond with ONLY raw JSON, no code fences, no prose:
+{
+  "fills": [{"selector": "...", "value": "..."}],
+  "skip":  [{"selector": "...", "reason": "sensitive|open_ended|no_value|unknown_type"}],
+  "submitButtonSelector": "..."
+}`;
+
+export async function fillForm(session: AgentSession, input: FillFormInput): Promise<FillFormOutput> {
+  const html = await input.browserPage.content();
+  const fields = parseFormFieldsFromHtml(html);
+
+  const prompt = [
+    SYSTEM,
+    '',
+    '<PROFILE>',
+    JSON.stringify(input.user, null, 2),
+    '</PROFILE>',
+    '',
+    '<JOB>',
+    `Title: ${input.jobTitle}\nCompany: ${input.jobCompany}\n\n${input.jdText}`,
+    '</JOB>',
+    '',
+    '<RESUME>',
+    input.resumeMd,
+    '</RESUME>',
+    '',
+    '<FORM_FIELDS>',
+    JSON.stringify(fields, null, 2),
+    '</FORM_FIELDS>',
+  ].join('\n');
+
+  const raw = await session.run([{ role: 'user', content: prompt }], []);
+  const cleaned = extractJson(raw);
+  let parsed: { fills?: unknown; skip?: unknown; submitButtonSelector?: unknown } = {};
+  try { parsed = JSON.parse(cleaned); } catch { /* fall through */ }
+
+  const fillsIn = Array.isArray(parsed.fills) ? parsed.fills : [];
+  const skipsIn = Array.isArray(parsed.skip) ? parsed.skip : [];
+  const submitSelector = typeof parsed.submitButtonSelector === 'string' ? parsed.submitButtonSelector : null;
+
+  const filled: FillFormOutput['filled'] = [];
+  const unfilled: FillFormOutput['unfilled'] = [];
+
+  // Apply fills via Playwright
+  for (const f of fillsIn) {
+    if (!f || typeof (f as any).selector !== 'string' || typeof (f as any).value !== 'string') continue;
+    const selector = (f as any).selector as string;
+    const value = (f as any).value as string;
+    const field = fields.find(ff => ff.selector === selector);
+    if (!field) continue;
+
+    try {
+      if (field.type === 'select') {
+        await input.browserPage.selectOption(selector, { label: value });
+      } else if (field.type === 'checkbox' || field.type === 'radio') {
+        if (/^(true|yes|on|1|checked)$/i.test(value)) {
+          await input.browserPage.check(selector);
+        }
+      } else if (field.type === 'file') {
+        // Skip — handled below
+        continue;
+      } else {
+        await input.browserPage.fill(selector, value);
+      }
+      filled.push({ label: field.label, value, selector });
+    } catch (err: any) {
+      unfilled.push({
+        label: field.label,
+        selector,
+        reason: `fill_failed: ${err?.message ?? String(err)}`,
+      });
+    }
+  }
+
+  // Handle resume file uploads separately
+  const resumeFields = fields.filter(f => f.type === 'file' && /resume|cv/i.test(`${f.label} ${f.name}`));
+  for (const field of resumeFields) {
+    try {
+      await input.browserPage.setInputFiles(field.selector, input.tailoredPdfPath);
+      filled.push({
+        label: field.label,
+        value: `<PDF: ${input.tailoredPdfPath.split('/').pop() ?? ''}>`,
+        selector: field.selector,
+      });
+    } catch (err: any) {
+      unfilled.push({
+        label: field.label,
+        selector: field.selector,
+        reason: `upload_failed: ${err?.message ?? String(err)}`,
+      });
+    }
+  }
+
+  // Skips → unfilled
+  for (const s of skipsIn) {
+    if (!s || typeof (s as any).selector !== 'string') continue;
+    const selector = (s as any).selector as string;
+    const field = fields.find(ff => ff.selector === selector);
+    unfilled.push({
+      label: field?.label ?? selector,
+      selector,
+      reason: typeof (s as any).reason === 'string' ? (s as any).reason : 'skipped',
+    });
+  }
+
+  return { filled, unfilled, submitSelector };
+}

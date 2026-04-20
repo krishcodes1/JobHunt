@@ -1,0 +1,15 @@
+<!doctype html><html><head><title>Apply</title></head>
+<body>
+<form id="apply">
+  <label>Full name <input name="full_name" type="text" required></label>
+  <label>Email <input name="email" type="email" required></label>
+  <label>Phone <input name="phone" type="tel"></label>
+  <label>LinkedIn URL <input name="linkedin" type="url"></label>
+  <label>Resume <input name="resume" type="file" accept=".pdf,.docx"></label>
+  <label>Authorized to work in the US?
+    <select name="work_auth"><option></option><option>Yes</option><option>No</option></select>
+  </label>
+  <label>Why do you want this job? <textarea name="why"></textarea></label>
+  <button type="submit" id="submit-btn">Submit application</button>
+</form>
+</body></html>
