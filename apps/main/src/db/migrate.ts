@@ -1,7 +1,7 @@
 import type { Database } from 'better-sqlite3';
 import { SCHEMA_SQL } from './schema';
 
-const CURRENT_VERSION = 4;
+const CURRENT_VERSION = 9;
 
 const MIGRATIONS: Record<number, (db: Database) => void> = {
   2: (db) => {
@@ -52,6 +52,29 @@ const MIGRATIONS: Record<number, (db: Database) => void> = {
         created_at INTEGER NOT NULL DEFAULT (strftime('%s','now')),
         UNIQUE(domain, email)
       )`);
+    } catch (e: any) {
+      if (!String(e.message).includes('already exists')) throw e;
+    }
+  },
+  // v5..v8 are owned by sibling phases (Phase 2a/b, Phase 3a, Phase 6a etc.)
+  // and may or may not be merged ahead of v9. We ship v9 defensively so that
+  // even if the gaps aren't filled we still land cleanly; sibling phases'
+  // MIGRATIONS[5..8] handlers will run via this same registry when present.
+  9: (db) => {
+    // Phase 6b: interview prep packs, one row per (job, round) generation.
+    try {
+      db.exec(`CREATE TABLE IF NOT EXISTS job_interview_preps (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        job_id INTEGER NOT NULL REFERENCES jobs(id),
+        round_type TEXT NOT NULL,
+        pack_md TEXT NOT NULL,
+        created_at INTEGER NOT NULL DEFAULT (strftime('%s','now'))
+      )`);
+    } catch (e: any) {
+      if (!String(e.message).includes('already exists')) throw e;
+    }
+    try {
+      db.exec(`CREATE INDEX IF NOT EXISTS idx_interview_preps_job ON job_interview_preps(job_id)`);
     } catch (e: any) {
       if (!String(e.message).includes('already exists')) throw e;
     }
