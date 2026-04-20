@@ -95,7 +95,7 @@ describe('db schema + jobs repo', () => {
     expect(names).toContain('apply_form_url');
 
     const ver = v1db.prepare('SELECT version FROM schema_version').get() as { version: number };
-    expect(ver.version).toBe(9);
+    expect(ver.version).toBe(10);
   });
 
   it('migrates a v2 database to v3 by adding standard-question columns', () => {
@@ -128,7 +128,7 @@ describe('db schema + jobs repo', () => {
     expect(u.felony_conviction).toBe('');
     expect(u.desired_salary).toBe('');
     const ver = v2db.prepare('SELECT version FROM schema_version').get() as { version: number };
-    expect(ver.version).toBe(9);
+    expect(ver.version).toBe(10);
   });
 
   it('migrates a v3 database to v4 by adding site_credentials table', () => {
@@ -149,7 +149,7 @@ describe('db schema + jobs repo', () => {
     expect(cols.map(c => c.name)).toEqual(expect.arrayContaining(['id', 'domain', 'email', 'created_at']));
 
     const ver = v3db.prepare('SELECT version FROM schema_version').get() as { version: number };
-    expect(ver.version).toBe(9);
+    expect(ver.version).toBe(10);
   });
 
   it('migrates a v6 database to v7 by adding company_research_cache table', () => {
@@ -184,13 +184,13 @@ describe('db schema + jobs repo', () => {
     ).toThrow(/UNIQUE/);
 
     const ver = v6db.prepare('SELECT version FROM schema_version').get() as { version: number };
-    expect(ver.version).toBe(9);
+    expect(ver.version).toBe(10);
   });
 
   it('runMigrations is idempotent (running twice is safe)', () => {
     runMigrations(db); // already ran in beforeEach; run again
     const ver = db.prepare('SELECT version FROM schema_version').get() as { version: number };
-    expect(ver.version).toBe(9);
+    expect(ver.version).toBe(10);
   });
 
   it('v6 fresh-DB schema exposes pipeline columns with sensible defaults', () => {
@@ -248,7 +248,7 @@ describe('db schema + jobs repo', () => {
     expect(row.pipeline_updated_at).toBeNull();
 
     const ver = v5db.prepare('SELECT version FROM schema_version').get() as { version: number };
-    expect(ver.version).toBe(9);
+    expect(ver.version).toBe(10);
   });
 
   it('v6 migration is idempotent (re-running against a v6 DB does not throw)', () => {
@@ -347,6 +347,111 @@ describe('db schema + jobs repo', () => {
     expect(cols.map(c => c.name)).toContain('cover_letter_md');
 
     const ver = v7db.prepare('SELECT version FROM schema_version').get() as { version: number };
-    expect(ver.version).toBe(9);
+    expect(ver.version).toBe(10);
+  });
+
+  it('v10 fresh-DB schema exposes the common-application-answers columns', () => {
+    // The beforeEach already migrated to v10. Seed a user and confirm all 14
+    // new columns come back as empty strings (sensible "unset" signal).
+    db.prepare(`INSERT INTO users (id, name, email) VALUES (9, 'Kris', 'kris@v10')`).run();
+    const u = db.prepare(`
+      SELECT
+        start_date_flexibility, start_date_specific,
+        currently_employed, current_employer, notice_period,
+        work_mode_preference,
+        salary_min, salary_max, salary_type,
+        travel_willingness, availability_weekends, availability_evenings, overtime_willing,
+        has_drivers_license, languages_spoken
+      FROM users WHERE id = 9
+    `).get() as any;
+    expect(u.start_date_flexibility).toBe('');
+    expect(u.start_date_specific).toBe('');
+    expect(u.currently_employed).toBe('');
+    expect(u.current_employer).toBe('');
+    expect(u.notice_period).toBe('');
+    expect(u.work_mode_preference).toBe('');
+    expect(u.salary_min).toBe('');
+    expect(u.salary_max).toBe('');
+    expect(u.salary_type).toBe('');
+    expect(u.travel_willingness).toBe('');
+    expect(u.availability_weekends).toBe('');
+    expect(u.availability_evenings).toBe('');
+    expect(u.overtime_willing).toBe('');
+    expect(u.has_drivers_license).toBe('');
+    expect(u.languages_spoken).toBe('');
+  });
+
+  it('migrates a v9 database to v10 by adding the 14 common-answers columns', () => {
+    const v9db = new Database(':memory:');
+    // Minimal v9 shape — users with the existing 20-ish profile columns, but
+    // without any of the v10 availability/compensation/preferences fields.
+    v9db.exec(`
+      CREATE TABLE users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        email TEXT NOT NULL UNIQUE,
+        phone TEXT NOT NULL DEFAULT '',
+        location TEXT NOT NULL DEFAULT '',
+        linkedin_url TEXT NOT NULL DEFAULT '',
+        github_url TEXT NOT NULL DEFAULT '',
+        portfolio_url TEXT NOT NULL DEFAULT '',
+        work_auth_status TEXT NOT NULL DEFAULT '',
+        needs_sponsorship TEXT NOT NULL DEFAULT '',
+        preferred_start TEXT NOT NULL DEFAULT '',
+        willing_to_relocate TEXT NOT NULL DEFAULT '',
+        pronouns TEXT NOT NULL DEFAULT '',
+        over_18 TEXT NOT NULL DEFAULT '',
+        felony_conviction TEXT NOT NULL DEFAULT '',
+        background_check_consent TEXT NOT NULL DEFAULT '',
+        drug_test_consent TEXT NOT NULL DEFAULT '',
+        highest_education TEXT NOT NULL DEFAULT '',
+        desired_salary TEXT NOT NULL DEFAULT '',
+        years_experience TEXT NOT NULL DEFAULT '',
+        how_heard TEXT NOT NULL DEFAULT '',
+        created_at INTEGER NOT NULL DEFAULT (strftime('%s','now'))
+      );
+      CREATE TABLE schema_version (version INTEGER PRIMARY KEY);
+      INSERT INTO schema_version (version) VALUES (9);
+      INSERT INTO users (id, name, email, phone, desired_salary)
+        VALUES (1, 'Existing', 'existing@x', '555-0100', '$80,000');
+    `);
+
+    runMigrations(v9db);
+
+    const cols = v9db.prepare(`PRAGMA table_info(users)`).all() as Array<{ name: string }>;
+    const names = cols.map(c => c.name);
+    // All 14 new columns are now present.
+    for (const col of [
+      'start_date_flexibility', 'start_date_specific',
+      'currently_employed', 'current_employer', 'notice_period',
+      'work_mode_preference',
+      'salary_min', 'salary_max', 'salary_type',
+      'travel_willingness', 'availability_weekends', 'availability_evenings', 'overtime_willing',
+      'has_drivers_license', 'languages_spoken',
+    ]) {
+      expect(names).toContain(col);
+    }
+
+    // Existing row keeps its old values; new columns default to ''.
+    const row = v9db.prepare(`
+      SELECT phone, desired_salary, start_date_flexibility, salary_min, has_drivers_license
+      FROM users WHERE id = 1
+    `).get() as any;
+    expect(row.phone).toBe('555-0100');
+    expect(row.desired_salary).toBe('$80,000');
+    expect(row.start_date_flexibility).toBe('');
+    expect(row.salary_min).toBe('');
+    expect(row.has_drivers_license).toBe('');
+
+    const ver = v9db.prepare('SELECT version FROM schema_version').get() as { version: number };
+    expect(ver.version).toBe(10);
+  });
+
+  it('v10 migration is idempotent (re-running against a v10 DB does not throw)', () => {
+    // beforeEach already put `db` at v10.
+    expect(() => runMigrations(db)).not.toThrow();
+    expect(() => runMigrations(db)).not.toThrow();
+    const ver = db.prepare('SELECT version FROM schema_version').get() as { version: number };
+    expect(ver.version).toBe(10);
   });
 });

@@ -1,7 +1,7 @@
 import type { Database } from 'better-sqlite3';
 import { SCHEMA_SQL } from './schema';
 
-const CURRENT_VERSION = 9;
+const CURRENT_VERSION = 10;
 
 const MIGRATIONS: Record<number, (db: Database) => void> = {
   2: (db) => {
@@ -143,6 +143,38 @@ const MIGRATIONS: Record<number, (db: Database) => void> = {
       db.exec(`CREATE INDEX IF NOT EXISTS idx_interview_preps_job ON job_interview_preps(job_id)`);
     } catch (e: any) {
       if (!String(e.message).includes('already exists')) throw e;
+    }
+  },
+  10: (db) => {
+    // Phase 6c — common job-application answers library. Expands the profile
+    // with the most-commonly-asked fields on Greenhouse/Workday/Lever/Ashby
+    // forms so Claude's fill-form step stops flagging them as sensitive/no_value.
+    //
+    // Categories: availability + start-date, current employment, work mode,
+    // structured compensation, travel/shifts/overtime, driver's license, and
+    // languages. All columns are nullable-default text to keep migration
+    // idempotent — blanks mean "user didn't answer yet".
+    const alters = [
+      "ALTER TABLE users ADD COLUMN start_date_flexibility TEXT NOT NULL DEFAULT ''",
+      "ALTER TABLE users ADD COLUMN start_date_specific TEXT NOT NULL DEFAULT ''",
+      "ALTER TABLE users ADD COLUMN currently_employed TEXT NOT NULL DEFAULT ''",
+      "ALTER TABLE users ADD COLUMN current_employer TEXT NOT NULL DEFAULT ''",
+      "ALTER TABLE users ADD COLUMN notice_period TEXT NOT NULL DEFAULT ''",
+      "ALTER TABLE users ADD COLUMN work_mode_preference TEXT NOT NULL DEFAULT ''",
+      "ALTER TABLE users ADD COLUMN salary_min TEXT NOT NULL DEFAULT ''",
+      "ALTER TABLE users ADD COLUMN salary_max TEXT NOT NULL DEFAULT ''",
+      "ALTER TABLE users ADD COLUMN salary_type TEXT NOT NULL DEFAULT ''",
+      "ALTER TABLE users ADD COLUMN travel_willingness TEXT NOT NULL DEFAULT ''",
+      "ALTER TABLE users ADD COLUMN availability_weekends TEXT NOT NULL DEFAULT ''",
+      "ALTER TABLE users ADD COLUMN availability_evenings TEXT NOT NULL DEFAULT ''",
+      "ALTER TABLE users ADD COLUMN overtime_willing TEXT NOT NULL DEFAULT ''",
+      "ALTER TABLE users ADD COLUMN has_drivers_license TEXT NOT NULL DEFAULT ''",
+      "ALTER TABLE users ADD COLUMN languages_spoken TEXT NOT NULL DEFAULT ''",
+    ];
+    for (const stmt of alters) {
+      try { db.exec(stmt); } catch (e: any) {
+        if (!String(e.message).includes('duplicate column name')) throw e;
+      }
     }
   },
 };

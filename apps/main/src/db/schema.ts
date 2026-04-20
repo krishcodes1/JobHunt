@@ -21,6 +21,21 @@ CREATE TABLE IF NOT EXISTS users (
   desired_salary TEXT NOT NULL DEFAULT '',
   years_experience TEXT NOT NULL DEFAULT '',
   how_heard TEXT NOT NULL DEFAULT '',
+  start_date_flexibility TEXT NOT NULL DEFAULT '',
+  start_date_specific TEXT NOT NULL DEFAULT '',
+  currently_employed TEXT NOT NULL DEFAULT '',
+  current_employer TEXT NOT NULL DEFAULT '',
+  notice_period TEXT NOT NULL DEFAULT '',
+  work_mode_preference TEXT NOT NULL DEFAULT '',
+  salary_min TEXT NOT NULL DEFAULT '',
+  salary_max TEXT NOT NULL DEFAULT '',
+  salary_type TEXT NOT NULL DEFAULT '',
+  travel_willingness TEXT NOT NULL DEFAULT '',
+  availability_weekends TEXT NOT NULL DEFAULT '',
+  availability_evenings TEXT NOT NULL DEFAULT '',
+  overtime_willing TEXT NOT NULL DEFAULT '',
+  has_drivers_license TEXT NOT NULL DEFAULT '',
+  languages_spoken TEXT NOT NULL DEFAULT '',
   created_at INTEGER NOT NULL DEFAULT (strftime('%s','now'))
 );
 
