@@ -13,6 +13,14 @@ CREATE TABLE IF NOT EXISTS users (
   preferred_start TEXT NOT NULL DEFAULT '',
   willing_to_relocate TEXT NOT NULL DEFAULT '',
   pronouns TEXT NOT NULL DEFAULT '',
+  over_18 TEXT NOT NULL DEFAULT '',
+  felony_conviction TEXT NOT NULL DEFAULT '',
+  background_check_consent TEXT NOT NULL DEFAULT '',
+  drug_test_consent TEXT NOT NULL DEFAULT '',
+  highest_education TEXT NOT NULL DEFAULT '',
+  desired_salary TEXT NOT NULL DEFAULT '',
+  years_experience TEXT NOT NULL DEFAULT '',
+  how_heard TEXT NOT NULL DEFAULT '',
   created_at INTEGER NOT NULL DEFAULT (strftime('%s','now'))
 );
 

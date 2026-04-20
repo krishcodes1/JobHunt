@@ -13,6 +13,16 @@ import type { Database } from 'better-sqlite3';
 import path from 'node:path';
 import fsp from 'node:fs/promises';
 
+function emitProgress(job_id: number, stage: string, message: string): void {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const { BrowserWindow } = require('electron');
+    for (const win of BrowserWindow.getAllWindows()) {
+      win.webContents.send('apply:progress', { job_id, stage, message });
+    }
+  } catch { /* not in Electron runtime (e.g., tests) */ }
+}
+
 function userDataDir(): string {
   try {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -57,16 +67,19 @@ export async function applyToJob(params: {
   const users = new UsersRepo(db);
 
   const job_id = jobs.insert({ user_id, url, source: 'paste' });
+  emitProgress(job_id, 'queued', 'Queued…');
 
   try {
     // 1. Open the URL once. We keep the page alive past the extract step so
     //    the form-fill step can reuse it. Closed if fill_form fails.
+    emitProgress(job_id, 'extracting', 'Loading job page…');
     const page = await openPage(url);
 
     // 2. Extract JD
     const html = await page.content();
     const extracted = extractJobFromDom(html);
     jobs.updateExtracted(job_id, extracted);
+    emitProgress(job_id, 'tailoring', 'Tailoring your resume…');
 
     // 3. Tailor resume
     const resume = resumes.getLatestByUser(user_id);
@@ -85,6 +98,7 @@ export async function applyToJob(params: {
     const ctx = await getBrowserContext();
     await renderResumePdf(ctx, tailored.tailored_md, pdfPath);
     jobs.updateStatus(job_id, 'rendered');
+    emitProgress(job_id, 'filling', 'Filling the application form…');
 
     // 5. Insert application row
     const application_id = apps.insert({
@@ -124,6 +138,7 @@ export async function applyToJob(params: {
       });
       jobs.updateStatus(job_id, 'ready_to_submit');
       registerPending(application_id, { page, submitSelector: fill.submitSelector });
+      emitProgress(job_id, 'ready', 'Ready to review.');
 
       formFilled = true;
       filledCount = fill.filled.length;
@@ -131,6 +146,7 @@ export async function applyToJob(params: {
     } catch (err) {
       console.error('[apply-to-job] fill-form step failed:', err);
       await page.close().catch(() => { /* ignore */ });
+      emitProgress(job_id, 'done_partial', 'Resume ready. Form couldn\'t be filled — you\'ll apply manually.');
     }
 
     return {
@@ -144,6 +160,7 @@ export async function applyToJob(params: {
     };
   } catch (err) {
     jobs.updateStatus(job_id, 'failed');
+    emitProgress(job_id, 'failed', 'Apply failed.');
     throw err;
   }
 }

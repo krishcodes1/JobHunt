@@ -21,6 +21,13 @@ const api = {
     submit: (application_id: number, manual_fills?: Array<{ selector: string; value: string }>) =>
       ipcRenderer.invoke('application:submit', { application_id, manual_fills }),
   },
+  apply: {
+    onProgress: (cb: (ev: { job_id: number; stage: string; message: string }) => void) => {
+      const handler = (_e: unknown, data: { job_id: number; stage: string; message: string }) => cb(data);
+      ipcRenderer.on('apply:progress', handler);
+      return () => { ipcRenderer.removeListener('apply:progress', handler); };
+    },
+  },
 };
 
 contextBridge.exposeInMainWorld('jobhunt', api);

@@ -41,4 +41,26 @@ describe('UsersRepo', () => {
     const u = repo.getById(1);
     expect(u?.phone).toBe(''); // unchanged
   });
+
+  it('allows updating name and email', () => {
+    const repo = new UsersRepo(db);
+    repo.updateProfile(1, { name: 'Kris Shroff', email: 'kris@example.com' });
+    const u = repo.getById(1);
+    expect(u?.name).toBe('Kris Shroff');
+    expect(u?.email).toBe('kris@example.com');
+  });
+
+  it('saves standard-question values', () => {
+    const repo = new UsersRepo(db);
+    repo.updateProfile(1, {
+      over_18: 'yes',
+      felony_conviction: 'no',
+      background_check_consent: 'yes',
+      highest_education: 'bachelors',
+    });
+    const u = repo.getById(1);
+    expect(u?.over_18).toBe('yes');
+    expect(u?.felony_conviction).toBe('no');
+    expect(u?.highest_education).toBe('bachelors');
+  });
 });

@@ -95,12 +95,45 @@ describe('db schema + jobs repo', () => {
     expect(names).toContain('apply_form_url');
 
     const ver = v1db.prepare('SELECT version FROM schema_version').get() as { version: number };
-    expect(ver.version).toBe(2);
+    expect(ver.version).toBe(3);
+  });
+
+  it('migrates a v2 database to v3 by adding standard-question columns', () => {
+    const v2db = new Database(':memory:');
+    // v2 shape (name/email without the new columns)
+    v2db.exec(`
+      CREATE TABLE users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        email TEXT NOT NULL UNIQUE,
+        phone TEXT NOT NULL DEFAULT '',
+        location TEXT NOT NULL DEFAULT '',
+        linkedin_url TEXT NOT NULL DEFAULT '',
+        github_url TEXT NOT NULL DEFAULT '',
+        portfolio_url TEXT NOT NULL DEFAULT '',
+        work_auth_status TEXT NOT NULL DEFAULT '',
+        needs_sponsorship TEXT NOT NULL DEFAULT '',
+        preferred_start TEXT NOT NULL DEFAULT '',
+        willing_to_relocate TEXT NOT NULL DEFAULT '',
+        pronouns TEXT NOT NULL DEFAULT '',
+        created_at INTEGER NOT NULL DEFAULT (strftime('%s','now'))
+      );
+      CREATE TABLE schema_version (version INTEGER PRIMARY KEY);
+      INSERT INTO schema_version (version) VALUES (2);
+      INSERT INTO users (id, name, email) VALUES (1, 'Existing', 'existing@x');
+    `);
+    runMigrations(v2db);
+    const u = v2db.prepare('SELECT over_18, felony_conviction, desired_salary FROM users WHERE id = 1').get() as any;
+    expect(u.over_18).toBe('');
+    expect(u.felony_conviction).toBe('');
+    expect(u.desired_salary).toBe('');
+    const ver = v2db.prepare('SELECT version FROM schema_version').get() as { version: number };
+    expect(ver.version).toBe(3);
   });
 
   it('runMigrations is idempotent (running twice is safe)', () => {
     runMigrations(db); // already ran in beforeEach; run again
     const ver = db.prepare('SELECT version FROM schema_version').get() as { version: number };
-    expect(ver.version).toBe(2);
+    expect(ver.version).toBe(3);
   });
 });

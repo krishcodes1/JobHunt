@@ -86,19 +86,30 @@ export interface FillFormOutput {
 }
 
 const SYSTEM = `You are filling out a job application form on behalf of a candidate. You receive:
-- the candidate's profile (contact info + work auth status),
+- the candidate's profile (contact info + work auth status + standard pre-answered questions),
 - their tailored resume,
 - the job posting details,
 - a structured list of form fields with their labels, types, and options.
 
 For each field, either choose a value to fill OR skip it with a reason. Follow these rules strictly:
 
-1. Contact fields (name/email/phone/location/LinkedIn/GitHub/portfolio/pronouns): use the profile values. If a profile value is empty, skip the field with reason "no_value".
+1. Contact fields (name/email/phone/location/LinkedIn/GitHub/portfolio/pronouns): use the profile values. If a profile value is empty, skip the field with reason "no_value". When a form asks for first/last name separately, split profile.name on the first whitespace.
 2. Resume file uploads: skip. The caller uploads the tailored PDF directly.
 3. Work-authorization / visa / sponsorship questions: map from profile.work_auth_status and profile.needs_sponsorship. If those profile values are empty, skip with reason "sensitive".
+
+STANDARD QUESTIONS (answer from the matching profile field when set; if empty, skip with reason "no_value"):
+- "Are you 18 or older?" / "Age 18+" / similar → profile.over_18 (yes/no)
+- "Have you ever been convicted of a felony?" / "Criminal history" / similar → profile.felony_conviction (no/yes/decline → map "decline" to "Prefer not to answer" if that option exists, otherwise skip sensitive)
+- "Do you consent to a background check?" / "Background check" → profile.background_check_consent
+- "Do you consent to a drug test?" / "Drug test" → profile.drug_test_consent
+- "Highest level of education" / "Education" select → profile.highest_education (high_school/associates/bachelors/masters/phd) — match to the option text case-insensitively (e.g. 'bachelors' → "Bachelor's degree")
+- "Desired salary" / "Salary expectation" → profile.desired_salary
+- "Years of experience" / "Years" → profile.years_experience
+- "How did you hear about us?" → profile.how_heard
+
 4. Race / ethnicity / gender / veteran / disability questions: if the field offers "Decline to self-identify" / "Prefer not to answer" / similar, select that option exactly. Otherwise skip with reason "sensitive".
 5. Open-ended questions ("Why do you want this job?", "Cover letter", etc.): skip with reason "open_ended".
-6. Start-date / salary / relocation questions: use profile values if set, otherwise skip with reason "no_value".
+6. Start-date / relocation questions: use profile values if set, otherwise skip with reason "no_value".
 7. For <select> fields, the value MUST exactly match one of the option strings (case-sensitive).
 8. Identify the submit button's CSS selector.
 

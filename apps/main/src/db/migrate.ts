@@ -1,7 +1,7 @@
 import type { Database } from 'better-sqlite3';
 import { SCHEMA_SQL } from './schema';
 
-const CURRENT_VERSION = 2;
+const CURRENT_VERSION = 3;
 
 const MIGRATIONS: Record<number, (db: Database) => void> = {
   2: (db) => {
@@ -22,6 +22,23 @@ const MIGRATIONS: Record<number, (db: Database) => void> = {
     for (const stmt of alters) {
       try { db.exec(stmt); } catch (e: any) {
         // Idempotent on repeated runs
+        if (!String(e.message).includes('duplicate column name')) throw e;
+      }
+    }
+  },
+  3: (db) => {
+    const alters = [
+      "ALTER TABLE users ADD COLUMN over_18 TEXT NOT NULL DEFAULT ''",
+      "ALTER TABLE users ADD COLUMN felony_conviction TEXT NOT NULL DEFAULT ''",
+      "ALTER TABLE users ADD COLUMN background_check_consent TEXT NOT NULL DEFAULT ''",
+      "ALTER TABLE users ADD COLUMN drug_test_consent TEXT NOT NULL DEFAULT ''",
+      "ALTER TABLE users ADD COLUMN highest_education TEXT NOT NULL DEFAULT ''",
+      "ALTER TABLE users ADD COLUMN desired_salary TEXT NOT NULL DEFAULT ''",
+      "ALTER TABLE users ADD COLUMN years_experience TEXT NOT NULL DEFAULT ''",
+      "ALTER TABLE users ADD COLUMN how_heard TEXT NOT NULL DEFAULT ''",
+    ];
+    for (const stmt of alters) {
+      try { db.exec(stmt); } catch (e: any) {
         if (!String(e.message).includes('duplicate column name')) throw e;
       }
     }

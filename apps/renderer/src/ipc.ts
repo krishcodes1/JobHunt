@@ -12,6 +12,14 @@ export interface UserProfile {
   preferred_start: string;
   willing_to_relocate: string;
   pronouns: string;
+  over_18: string;
+  felony_conviction: string;
+  background_check_consent: string;
+  drug_test_consent: string;
+  highest_education: string;
+  desired_salary: string;
+  years_experience: string;
+  how_heard: string;
   created_at: number;
 }
 
@@ -35,6 +43,9 @@ interface JobHuntApi {
     openPdf: (path: string) => Promise<string>;
     submit: (application_id: number, manual_fills?: Array<{ selector: string; value: string }>) =>
       Promise<{ ok: true; outcome: string }>;
+  };
+  apply: {
+    onProgress: (cb: (ev: { job_id: number; stage: string; message: string }) => void) => () => void;
   };
 }
 
