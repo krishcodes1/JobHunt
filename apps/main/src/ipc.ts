@@ -10,7 +10,7 @@ import { UsersRepo } from './db/repositories/users';
 import { InterviewPrepsRepo, RoundType } from './db/repositories/interview-preps';
 import { checkFabrication } from './agent/tools/fabrication-guard';
 import { prepForInterview } from './agent/tools/prep-for-interview';
-import { submitApplication } from './flows/submit-application';
+import { submitApplication, retrySubmit } from './flows/submit-application';
 import { deliver, cancel } from './flows/pause-registry';
 import { importFromFile } from './resume/import';
 import {
@@ -153,8 +153,20 @@ export function registerIpcHandlers(): void {
     async (_e, args: { application_id: number; code: string }) =>
       deliver(args.application_id, 'code', args)
   ));
+  ipcMain.handle('applyContinue:provideValidationFix', wrapHandler('applyContinue:provideValidationFix',
+    async (_e, args: { application_id: number; fills: Array<{ selector: string; value: string }> }) => {
+      const db = getDb();
+      const session = await createSession();
+      return retrySubmit({
+        db,
+        application_id: args.application_id,
+        fills: Array.isArray(args.fills) ? args.fills : [],
+        session,
+      });
+    }
+  ));
   ipcMain.handle('applyContinue:cancel', wrapHandler('applyContinue:cancel',
-    async (_e, args: { application_id: number; kind: 'login' | 'signup' | 'code' }) =>
+    async (_e, args: { application_id: number; kind: 'login' | 'signup' | 'code' | 'validation_fix' }) =>
       cancel(args.application_id, args.kind, 'User canceled')
   ));
 
