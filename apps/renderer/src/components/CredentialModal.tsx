@@ -46,9 +46,25 @@ export function CredentialModal({ mode, context, onClose }: Props) {
       setPassword(context.suggested_password ?? '');
       setShowPassword(true); // show the generated one so the user can memorize/save
     }
-    // Focus the first input shortly after mount
+    // Focus the first input shortly after mount. For login/signup this is the
+    // email; for code mode it's the code input.
     setTimeout(() => firstInputRef.current?.focus(), 50);
   }, [mode, context?.application_id, context?.domain]);
+
+  // ESC closes the modal (same behavior as Cancel button)
+  useEffect(() => {
+    if (!mode) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        void handleCancel();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // handleCancel closes over `mode`/`context` and is stable-enough for this purpose
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, context?.application_id]);
 
   if (!mode || !context) return null;
 
@@ -106,8 +122,8 @@ export function CredentialModal({ mode, context, onClose }: Props) {
       `Check your email or phone for the code this site just sent.`;
 
   return (
-    <div className="jh-modal__backdrop" onClick={handleCancel} role="dialog" aria-modal>
-      <div className="jh-modal" onClick={e => e.stopPropagation()}>
+    <div className="jh-modal__backdrop" role="dialog" aria-modal>
+      <div className="jh-modal">
         <form onSubmit={handleSubmit}>
           <div className="jh-modal__title">{title}</div>
           <p className="jh-modal__subtitle">{subtitle}</p>
@@ -182,12 +198,20 @@ export function CredentialModal({ mode, context, onClose }: Props) {
           {error && (
             <div className="jh-banner jh-banner--error" role="alert" style={{ marginTop: 'var(--jh-s-3)' }}>
               <span className="jh-banner__icon"><Icon.Warning /></span>
-              <span>{error}</span>
+              <span className="jh-banner__body">{error}</span>
+              <button
+                type="button"
+                className="jh-banner__dismiss"
+                aria-label="Dismiss error"
+                onClick={() => setError(null)}
+              >
+                <Icon.Close size={14} />
+              </button>
             </div>
           )}
 
           <div className="jh-modal__footer">
-            <button type="button" className="jh-btn jh-btn--ghost" onClick={handleCancel} disabled={submitting}>
+            <button type="button" className="jh-btn jh-btn--ghost jh-modal__cancel" onClick={handleCancel} disabled={submitting}>
               Cancel
             </button>
             <button type="submit" className="jh-btn jh-btn--primary" disabled={submitting}>
