@@ -1,7 +1,7 @@
 import type { Database } from 'better-sqlite3';
 import { SCHEMA_SQL } from './schema';
 
-const CURRENT_VERSION = 3;
+const CURRENT_VERSION = 4;
 
 const MIGRATIONS: Record<number, (db: Database) => void> = {
   2: (db) => {
@@ -41,6 +41,19 @@ const MIGRATIONS: Record<number, (db: Database) => void> = {
       try { db.exec(stmt); } catch (e: any) {
         if (!String(e.message).includes('duplicate column name')) throw e;
       }
+    }
+  },
+  4: (db) => {
+    try {
+      db.exec(`CREATE TABLE IF NOT EXISTS site_credentials (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        domain TEXT NOT NULL,
+        email TEXT NOT NULL,
+        created_at INTEGER NOT NULL DEFAULT (strftime('%s','now')),
+        UNIQUE(domain, email)
+      )`);
+    } catch (e: any) {
+      if (!String(e.message).includes('already exists')) throw e;
     }
   },
 };

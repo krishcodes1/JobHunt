@@ -58,5 +58,13 @@ CREATE TABLE IF NOT EXISTS applications (
   submitted_at INTEGER
 );
 
+CREATE TABLE IF NOT EXISTS site_credentials (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  domain TEXT NOT NULL,
+  email TEXT NOT NULL,
+  created_at INTEGER NOT NULL DEFAULT (strftime('%s','now')),
+  UNIQUE(domain, email)
+);
+
 CREATE TABLE IF NOT EXISTS schema_version (version INTEGER PRIMARY KEY);
 `;

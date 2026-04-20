@@ -95,7 +95,7 @@ describe('db schema + jobs repo', () => {
     expect(names).toContain('apply_form_url');
 
     const ver = v1db.prepare('SELECT version FROM schema_version').get() as { version: number };
-    expect(ver.version).toBe(3);
+    expect(ver.version).toBe(4);
   });
 
   it('migrates a v2 database to v3 by adding standard-question columns', () => {
@@ -128,12 +128,33 @@ describe('db schema + jobs repo', () => {
     expect(u.felony_conviction).toBe('');
     expect(u.desired_salary).toBe('');
     const ver = v2db.prepare('SELECT version FROM schema_version').get() as { version: number };
-    expect(ver.version).toBe(3);
+    expect(ver.version).toBe(4);
+  });
+
+  it('migrates a v3 database to v4 by adding site_credentials table', () => {
+    const v3db = new Database(':memory:');
+    // Minimal v3 shape
+    v3db.exec(`
+      CREATE TABLE schema_version (version INTEGER PRIMARY KEY);
+      INSERT INTO schema_version (version) VALUES (3);
+      CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL DEFAULT (strftime('%s','now')));
+    `);
+
+    runMigrations(v3db);
+
+    const tables = v3db.prepare(`SELECT name FROM sqlite_master WHERE type='table'`).all() as Array<{ name: string }>;
+    expect(tables.map(t => t.name)).toContain('site_credentials');
+
+    const cols = v3db.prepare(`PRAGMA table_info(site_credentials)`).all() as Array<{ name: string }>;
+    expect(cols.map(c => c.name)).toEqual(expect.arrayContaining(['id', 'domain', 'email', 'created_at']));
+
+    const ver = v3db.prepare('SELECT version FROM schema_version').get() as { version: number };
+    expect(ver.version).toBe(4);
   });
 
   it('runMigrations is idempotent (running twice is safe)', () => {
     runMigrations(db); // already ran in beforeEach; run again
     const ver = db.prepare('SELECT version FROM schema_version').get() as { version: number };
-    expect(ver.version).toBe(3);
+    expect(ver.version).toBe(4);
   });
 });
