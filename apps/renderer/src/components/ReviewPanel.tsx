@@ -5,6 +5,16 @@ import { Icon } from './Icon';
 interface FilledField { label: string; value: string; selector: string }
 interface UnfilledField { label: string; selector: string; reason: string }
 
+interface SubmissionVerdict {
+  status: 'success' | 'failure' | 'uncertain';
+  confidence: number;
+  evidence: string;
+  post_submit_url?: string;
+  post_submit_title?: string;
+  post_submit_screenshot?: string | null;
+  submitted_at?: string;
+}
+
 interface Props {
   application: {
     id: number;
@@ -16,9 +26,27 @@ interface Props {
   onSubmitted: () => void;
 }
 
+/** Parse the outcome column. Old rows have a plain string; new rows have JSON. */
+function parseOutcome(raw: string | null): SubmissionVerdict | { plain: string } | null {
+  if (!raw) return null;
+  try {
+    const obj = JSON.parse(raw);
+    if (obj && typeof obj === 'object' && typeof obj.status === 'string') {
+      return obj as SubmissionVerdict;
+    }
+  } catch { /* not JSON */ }
+  return { plain: raw };
+}
+
+function verdictStyle(status: SubmissionVerdict['status']): { banner: string; icon: React.ReactNode; label: string } {
+  if (status === 'success') return { banner: 'jh-banner jh-banner--info', icon: <Icon.Check />, label: 'Submitted — confirmed' };
+  if (status === 'failure') return { banner: 'jh-banner jh-banner--error', icon: <Icon.Warning />, label: 'Submission appears to have failed' };
+  return { banner: 'jh-banner jh-banner--warning', icon: <Icon.Warning />, label: 'Submitted — needs your eye' };
+}
+
 export function ReviewPanel({ application, onSubmitted }: Props) {
   const [submitting, setSubmitting] = useState(false);
-  const [result, setResult] = useState<{ outcome?: string; error?: string } | null>(null);
+  const [result, setResult] = useState<SubmissionVerdict | { error: string } | null>(null);
   const [manual, setManual] = useState<Record<string, string>>({});
 
   const parsed = useMemo<{ filled: FilledField[]; unfilled: UnfilledField[] }>(() => {
@@ -33,6 +61,12 @@ export function ReviewPanel({ application, onSubmitted }: Props) {
     }
   }, [application.filled_fields_json]);
 
+  const storedOutcome = useMemo(() => parseOutcome(application.outcome), [application.outcome]);
+  const liveOutcome = result && 'error' in result ? null : (result as SubmissionVerdict | null);
+  const verdict: SubmissionVerdict | null =
+    liveOutcome ??
+    (storedOutcome && !('plain' in storedOutcome) ? storedOutcome : null);
+
   const alreadySubmitted = application.submitted_at !== null && application.submitted_at !== undefined;
 
   async function handleSubmit() {
@@ -41,8 +75,15 @@ export function ReviewPanel({ application, onSubmitted }: Props) {
       const manual_fills = Object.entries(manual)
         .filter(([, v]) => v.trim().length > 0)
         .map(([selector, value]) => ({ selector, value }));
-      const r = await api.application.submit(application.id, manual_fills);
-      setResult({ outcome: r.outcome });
+      const r = await api.application.submit(application.id, manual_fills) as any;
+      setResult({
+        status: r.status ?? 'uncertain',
+        confidence: r.confidence ?? 0,
+        evidence: r.evidence ?? '',
+        post_submit_url: r.post_submit_url,
+        post_submit_title: r.post_submit_title,
+        post_submit_screenshot: r.post_submit_screenshot ?? null,
+      });
       onSubmitted();
     } catch (e: any) {
       setResult({ error: e?.message ?? String(e) });
@@ -132,22 +173,75 @@ export function ReviewPanel({ application, onSubmitted }: Props) {
         </button>
       </div>
 
-      {result?.outcome && (
+      {/* Structured submission verdict */}
+      {verdict && <SubmissionVerdictCard verdict={verdict} />}
+
+      {/* Legacy plain-text outcome (pre-verify rows) */}
+      {!verdict && storedOutcome && 'plain' in storedOutcome && (
         <div className="jh-banner jh-banner--info" style={{ marginTop: 'var(--jh-s-4)' }}>
-          <Icon.Check /> <span>{result.outcome}</span>
+          <Icon.Check /> <span>{storedOutcome.plain}</span>
         </div>
       )}
-      {result?.error && (
+
+      {/* Live submit error */}
+      {result && 'error' in result && (
         <div className="jh-banner jh-banner--error" role="alert" style={{ marginTop: 'var(--jh-s-4)' }}>
           <span className="jh-banner__icon"><Icon.Warning /></span>
           <span>{result.error}</span>
         </div>
       )}
-      {alreadySubmitted && !result && application.outcome && (
-        <div className="jh-banner jh-banner--info" style={{ marginTop: 'var(--jh-s-4)' }}>
-          <Icon.Check /> <span>{application.outcome}</span>
-        </div>
-      )}
     </section>
+  );
+}
+
+function SubmissionVerdictCard({ verdict }: { verdict: SubmissionVerdict }) {
+  const style = verdictStyle(verdict.status);
+  const confidencePct = Math.round((verdict.confidence ?? 0) * 100);
+
+  return (
+    <div className="jh-verdict">
+      <div className={style.banner} role="status" style={{ marginTop: 'var(--jh-s-4)', marginBottom: 'var(--jh-s-3)' }}>
+        <span className="jh-banner__icon">{style.icon}</span>
+        <div style={{ flex: 1 }}>
+          <div style={{ fontWeight: 600 }}>
+            {style.label}
+            {confidencePct > 0 && (
+              <span style={{ fontWeight: 400, opacity: 0.75, marginLeft: 8 }}>
+                {confidencePct}% confidence
+              </span>
+            )}
+          </div>
+          {verdict.evidence && (
+            <div style={{ fontSize: 13, marginTop: 2, opacity: 0.92 }}>
+              {verdict.evidence}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {(verdict.post_submit_url || verdict.post_submit_title) && (
+        <p className="jh-section__hint" style={{ margin: '0 0 var(--jh-s-3)' }}>
+          <strong>After submit:</strong>{' '}
+          {verdict.post_submit_title && <span>{verdict.post_submit_title} · </span>}
+          <code style={{ fontSize: 11 }}>{verdict.post_submit_url}</code>
+        </p>
+      )}
+
+      {verdict.post_submit_screenshot && (
+        <>
+          <div className="jh-section__title" style={{ marginBottom: 6 }}>Post-submit screenshot</div>
+          <img
+            src={`file://${verdict.post_submit_screenshot}`}
+            className="jh-apply-screenshot"
+            alt="The page JobHunt saw after clicking Submit"
+          />
+          <p className="jh-section__hint" style={{ marginTop: -6 }}>
+            This is the page the site showed after the Submit click. Compare it to
+            what a real "thank you" page looks like — if it matches, you're set.
+            If not, sign in to the site directly and re-apply.
+          </p>
+        </>
+      )}
+    </div>
   );
 }
