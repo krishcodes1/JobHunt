@@ -78,4 +78,16 @@ export function registerIpcHandlers(): void {
   ipcMain.handle('application:openPdf', wrapHandler('application:openPdf', async (_e, { path }: { path: string }) => {
     return shell.openPath(path);
   }));
+
+  ipcMain.handle('application:submit', wrapHandler('application:submit',
+    async (_e, args: { application_id: number; manual_fills?: Array<{ selector: string; value: string }> }) => {
+      const db = getDb();
+      const { submitApplication } = await import('./flows/submit-application');
+      return submitApplication({
+        db,
+        application_id: args.application_id,
+        manual_fills: args.manual_fills,
+      });
+    }
+  ));
 }

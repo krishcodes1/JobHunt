@@ -33,6 +33,8 @@ interface JobHuntApi {
   application: {
     getByJob: (job_id: number) => Promise<any>;
     openPdf: (path: string) => Promise<string>;
+    submit: (application_id: number, manual_fills?: Array<{ selector: string; value: string }>) =>
+      Promise<{ ok: true; outcome: string }>;
   };
 }
 

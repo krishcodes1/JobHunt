@@ -18,6 +18,8 @@ const api = {
   application: {
     getByJob: (job_id: number) => ipcRenderer.invoke('application:getByJob', { job_id }),
     openPdf: (path: string) => ipcRenderer.invoke('application:openPdf', { path }),
+    submit: (application_id: number, manual_fills?: Array<{ selector: string; value: string }>) =>
+      ipcRenderer.invoke('application:submit', { application_id, manual_fills }),
   },
 };
 
