@@ -1,7 +1,7 @@
 import type { Database } from 'better-sqlite3';
 import { SCHEMA_SQL } from './schema';
 
-const CURRENT_VERSION = 10;
+const CURRENT_VERSION = 11;
 
 const MIGRATIONS: Record<number, (db: Database) => void> = {
   2: (db) => {
@@ -174,6 +174,33 @@ const MIGRATIONS: Record<number, (db: Database) => void> = {
     for (const stmt of alters) {
       try { db.exec(stmt); } catch (e: any) {
         if (!String(e.message).includes('duplicate column name')) throw e;
+      }
+    }
+  },
+  11: (db) => {
+    // Phase 1b extension — Q&A Memory. Captures answers to novel screener
+    // questions (those not covered by the user's profile) so subsequent
+    // applications can autofill them via hash match or Claude fuzzy match.
+    // See docs/superpowers/specs/2026-04-21-jobhunt-qa-memory.md.
+    const stmts = [
+      `CREATE TABLE IF NOT EXISTS qa_memory (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        question_hash TEXT NOT NULL,
+        question_text TEXT NOT NULL,
+        field_type TEXT NOT NULL,
+        answer_text TEXT NOT NULL,
+        decision TEXT NOT NULL DEFAULT 'answer',
+        company_domain TEXT,
+        first_seen_at INTEGER NOT NULL DEFAULT (strftime('%s','now')),
+        last_used_at INTEGER,
+        use_count INTEGER NOT NULL DEFAULT 0
+      )`,
+      `CREATE INDEX IF NOT EXISTS idx_qa_memory_hash ON qa_memory(question_hash)`,
+      `CREATE INDEX IF NOT EXISTS idx_qa_memory_last_used ON qa_memory(last_used_at DESC)`,
+    ];
+    for (const stmt of stmts) {
+      try { db.exec(stmt); } catch (e: any) {
+        if (!String(e.message).includes('already exists')) throw e;
       }
     }
   },

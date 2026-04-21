@@ -95,7 +95,7 @@ describe('db schema + jobs repo', () => {
     expect(names).toContain('apply_form_url');
 
     const ver = v1db.prepare('SELECT version FROM schema_version').get() as { version: number };
-    expect(ver.version).toBe(10);
+    expect(ver.version).toBe(11);
   });
 
   it('migrates a v2 database to v3 by adding standard-question columns', () => {
@@ -128,7 +128,7 @@ describe('db schema + jobs repo', () => {
     expect(u.felony_conviction).toBe('');
     expect(u.desired_salary).toBe('');
     const ver = v2db.prepare('SELECT version FROM schema_version').get() as { version: number };
-    expect(ver.version).toBe(10);
+    expect(ver.version).toBe(11);
   });
 
   it('migrates a v3 database to v4 by adding site_credentials table', () => {
@@ -149,7 +149,7 @@ describe('db schema + jobs repo', () => {
     expect(cols.map(c => c.name)).toEqual(expect.arrayContaining(['id', 'domain', 'email', 'created_at']));
 
     const ver = v3db.prepare('SELECT version FROM schema_version').get() as { version: number };
-    expect(ver.version).toBe(10);
+    expect(ver.version).toBe(11);
   });
 
   it('migrates a v6 database to v7 by adding company_research_cache table', () => {
@@ -184,13 +184,13 @@ describe('db schema + jobs repo', () => {
     ).toThrow(/UNIQUE/);
 
     const ver = v6db.prepare('SELECT version FROM schema_version').get() as { version: number };
-    expect(ver.version).toBe(10);
+    expect(ver.version).toBe(11);
   });
 
   it('runMigrations is idempotent (running twice is safe)', () => {
     runMigrations(db); // already ran in beforeEach; run again
     const ver = db.prepare('SELECT version FROM schema_version').get() as { version: number };
-    expect(ver.version).toBe(10);
+    expect(ver.version).toBe(11);
   });
 
   it('v6 fresh-DB schema exposes pipeline columns with sensible defaults', () => {
@@ -248,7 +248,7 @@ describe('db schema + jobs repo', () => {
     expect(row.pipeline_updated_at).toBeNull();
 
     const ver = v5db.prepare('SELECT version FROM schema_version').get() as { version: number };
-    expect(ver.version).toBe(10);
+    expect(ver.version).toBe(11);
   });
 
   it('v6 migration is idempotent (re-running against a v6 DB does not throw)', () => {
@@ -347,7 +347,7 @@ describe('db schema + jobs repo', () => {
     expect(cols.map(c => c.name)).toContain('cover_letter_md');
 
     const ver = v7db.prepare('SELECT version FROM schema_version').get() as { version: number };
-    expect(ver.version).toBe(10);
+    expect(ver.version).toBe(11);
   });
 
   it('v10 fresh-DB schema exposes the common-application-answers columns', () => {
@@ -444,7 +444,7 @@ describe('db schema + jobs repo', () => {
     expect(row.has_drivers_license).toBe('');
 
     const ver = v9db.prepare('SELECT version FROM schema_version').get() as { version: number };
-    expect(ver.version).toBe(10);
+    expect(ver.version).toBe(11);
   });
 
   it('v10 migration is idempotent (re-running against a v10 DB does not throw)', () => {
@@ -452,6 +452,40 @@ describe('db schema + jobs repo', () => {
     expect(() => runMigrations(db)).not.toThrow();
     expect(() => runMigrations(db)).not.toThrow();
     const ver = db.prepare('SELECT version FROM schema_version').get() as { version: number };
-    expect(ver.version).toBe(10);
+    expect(ver.version).toBe(11);
+  });
+});
+
+describe('qa_memory table (v11)', () => {
+  it('is created on fresh migration', () => {
+    const db = new Database(':memory:');
+    runMigrations(db);
+    const cols = db.prepare('PRAGMA table_info(qa_memory)').all() as Array<{ name: string; type: string }>;
+    const names = cols.map(c => c.name).sort();
+    expect(names).toEqual([
+      'answer_text', 'company_domain', 'decision', 'field_type',
+      'first_seen_at', 'id', 'last_used_at', 'question_hash',
+      'question_text', 'use_count',
+    ]);
+  });
+
+  it('has an index on question_hash', () => {
+    const db = new Database(':memory:');
+    runMigrations(db);
+    const idx = db.prepare("SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='qa_memory'").all() as Array<{ name: string }>;
+    expect(idx.map(i => i.name)).toContain('idx_qa_memory_hash');
+  });
+
+  it('is idempotent — re-running migrations does not error', () => {
+    const db = new Database(':memory:');
+    runMigrations(db);
+    expect(() => runMigrations(db)).not.toThrow();
+  });
+
+  it('current version is 11 after migration', () => {
+    const db = new Database(':memory:');
+    runMigrations(db);
+    const row = db.prepare('SELECT version FROM schema_version').get() as { version: number };
+    expect(row.version).toBe(11);
   });
 });

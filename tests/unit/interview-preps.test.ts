@@ -121,7 +121,7 @@ describe('v8 → v9 migration', () => {
     const ver = olddb
       .prepare('SELECT version FROM schema_version')
       .get() as { version: number };
-    expect(ver.version).toBe(10);
+    expect(ver.version).toBe(11);
 
     // Index exists for fast per-job lookup.
     const idx = olddb
@@ -153,6 +153,6 @@ describe('v8 → v9 migration', () => {
     const ver = existingDb
       .prepare('SELECT version FROM schema_version')
       .get() as { version: number };
-    expect(ver.version).toBe(10);
+    expect(ver.version).toBe(11);
   });
 });

@@ -127,5 +127,21 @@ CREATE TABLE IF NOT EXISTS job_interview_preps (
 
 CREATE INDEX IF NOT EXISTS idx_interview_preps_job ON job_interview_preps(job_id);
 
+CREATE TABLE IF NOT EXISTS qa_memory (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  question_hash TEXT NOT NULL,
+  question_text TEXT NOT NULL,
+  field_type TEXT NOT NULL,
+  answer_text TEXT NOT NULL,
+  decision TEXT NOT NULL DEFAULT 'answer',
+  company_domain TEXT,
+  first_seen_at INTEGER NOT NULL DEFAULT (strftime('%s','now')),
+  last_used_at INTEGER,
+  use_count INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS idx_qa_memory_hash ON qa_memory(question_hash);
+CREATE INDEX IF NOT EXISTS idx_qa_memory_last_used ON qa_memory(last_used_at DESC);
+
 CREATE TABLE IF NOT EXISTS schema_version (version INTEGER PRIMARY KEY);
 `;
