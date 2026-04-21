@@ -281,10 +281,10 @@ Footer: **"Delete all saved answers"** (with confirmation modal).
 - Filter / search
 - Export / import
 
-## 12. Schema migration (v10)
+## 12. Schema migration (v11)
 
 `schema.ts` — add the `qa_memory` table definition.
-`migrate.ts` — add v10 migration running `CREATE TABLE qa_memory ...` + `CREATE INDEX ...`.
+`migrate.ts` — add v11 migration running `CREATE TABLE qa_memory ...` + `CREATE INDEX ...`.
 
 Safe upgrade: no existing data touched, no columns modified elsewhere. Rollback is `DROP TABLE qa_memory` — destructive; users lose memory. No pre-v1 semver guarantee.
 
@@ -298,7 +298,7 @@ Safe upgrade: no existing data touched, no columns modified elsewhere. Rollback 
 
 **Edited:**
 - `apps/main/src/db/schema.ts` — `qa_memory` table
-- `apps/main/src/db/migrate.ts` — v10
+- `apps/main/src/db/migrate.ts` — v11
 - `apps/main/src/agent/tools/fill-form.ts` — partition by memory, inject `<PRIOR_ANSWERS>`, apply direct hits
 - `apps/main/src/flows/submit-application.ts` — pre-submit DOM diff + capture
 - `apps/main/src/ipc.ts` — `saveQaMemory`, `listQaMemory`, `deleteQaMemory`, `deleteAllQaMemory`
