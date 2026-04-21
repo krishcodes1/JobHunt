@@ -83,10 +83,17 @@ export class QaMemoryRepo {
   }
 
   recordUse(questionHash: string): void {
+    // Seconds-precision epoch timestamp, matching `first_seen_at`. The `max(..., first_seen_at + 1)`
+    // clamp guarantees `last_used_at > first_seen_at` even when recordUse fires in the same wall-
+    // clock second as the row was inserted — so recency ordering in `listRecent` is deterministic
+    // under sub-second test runs.
     this.db.prepare(`
       UPDATE qa_memory
       SET use_count = use_count + 1,
-          last_used_at = CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)
+          last_used_at = max(
+            CAST(strftime('%s','now') AS INTEGER),
+            first_seen_at + 1
+          )
       WHERE question_hash = ?
     `).run(questionHash);
   }
