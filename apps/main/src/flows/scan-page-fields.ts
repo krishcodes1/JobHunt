@@ -826,8 +826,25 @@ async function snapshotComboboxOptions(page: Page, openerSelector: string): Prom
   let opts: string[] = [];
   try {
     await page.waitForSelector('[role="option"]', { state: 'visible', timeout: 800 });
+    // Filter to VISIBLE options only. Greenhouse pages include the
+    // intl-tel-input country list (244 countries, all tagged [role="option"])
+    // in the DOM at all times, display:none until clicked. Without this
+    // filter, every combobox we snapshot would return 244 country names PLUS
+    // its own 2 options, and Claude would pick a country for "Are you 18?".
     opts = await page.$$eval('[role="option"]', nodes =>
-      nodes.map(n => (n.textContent || '').replace(/\s+/g, ' ').trim()).filter(Boolean)
+      nodes
+        .filter(n => {
+          const rect = (n as HTMLElement).getBoundingClientRect();
+          if (rect.width <= 0 || rect.height <= 0) return false;
+          // Check computed style too — belt-and-suspenders against
+          // visibility:hidden / opacity:0 with reserved layout space.
+          const style = window.getComputedStyle(n as HTMLElement);
+          if (style.display === 'none') return false;
+          if (style.visibility === 'hidden') return false;
+          return true;
+        })
+        .map(n => (n.textContent || '').replace(/\s+/g, ' ').trim())
+        .filter(Boolean),
     );
   } catch {
     opts = [];

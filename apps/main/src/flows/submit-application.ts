@@ -225,10 +225,15 @@ async function fillCombobox(page: Page, field: ValidationErrorField, value: stri
     return;
   }
   // Prefer exact-text match, then substring, then case-insensitive.
+  // Restrict to `:visible` — the Greenhouse form embeds intl-tel-input's
+  // 244-country listbox in the DOM at all times (display:none until opened),
+  // and without this filter `.filter({ hasText: value })` would happily click
+  // a hidden option if the text collides (e.g. "United States").
+  const baseVisible = page.locator('[role="option"]:visible');
   const candidates = [
-    page.locator('[role="option"]').filter({ hasText: new RegExp(`^\\s*${escapeRegex(value)}\\s*$`) }).first(),
-    page.locator('[role="option"]').filter({ hasText: value }).first(),
-    page.locator('[role="option"]').filter({ hasText: new RegExp(escapeRegex(value), 'i') }).first(),
+    baseVisible.filter({ hasText: new RegExp(`^\\s*${escapeRegex(value)}\\s*$`) }).first(),
+    baseVisible.filter({ hasText: value }).first(),
+    baseVisible.filter({ hasText: new RegExp(escapeRegex(value), 'i') }).first(),
   ];
   for (const cand of candidates) {
     try {
